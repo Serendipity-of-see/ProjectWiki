@@ -1,0 +1,2 @@
+{% if warnings %}<p class="notice" role="status">{{ warnings|join:" " }} <a href="{% url 'plugins' %}">检查发现算法</a></p>{% endif %}
+{% if method_notes %}<p class="muted">{{ method_notes|join:" · " }} <a href="{% url 'plugins' %}">更换算法</a></p>{% endif %}

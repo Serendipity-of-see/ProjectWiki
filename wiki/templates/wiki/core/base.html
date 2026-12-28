@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="zh-Hans">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>{% block title %}基础词条{% endblock %} · ProjectWiki</title>
+  <style>
+  body{max-width:54rem;margin:2rem auto;padding:0 1rem;font:1rem/1.65 system-ui,sans-serif;color:#242d39;overflow-wrap:anywhere}
+  nav{display:flex;flex-wrap:wrap;gap:1rem;align-items:center}a{color:#245080}
+  article,section{border-block-start:1px solid #d8dce2;margin-block:1em} h1{font-size:1.5rem}h2{font-size:1.1rem}
+  button,input,select,textarea{max-width:100%;box-sizing:border-box;font:inherit}label{display:block;margin:.4em 0}
+  svg,.sprite,.icon,.work-only,.fold,[data-back],.layouts,.mobile-plugin{display:none}
+  fieldset{margin:1rem 0;border:1px solid #bbb} .scroll{overflow:auto} table{min-width:100%;text-align:left}
+  .editor input:not([type=checkbox]),textarea{display:block;width:100%} .plugin-option{padding:.6em 0}
+  .editor>div,.flow{margin:1rem 0}.actions,.row{display:flex;flex-wrap:wrap;gap:.75rem;align-items:center}
+  .row{justify-content:space-between}.helptext,.muted,.meta{font-size:.9rem;color:#526071}
+  .errorlist,.error,.danger{color:#893337}
+  dl{display:grid;grid-template-columns:minmax(5em,24%) minmax(0,1fr);gap:.45rem 1rem}
+  dt{color:#526071}dd{margin:0}.review section{padding-block:.75em}
+  @media(min-width:48rem){.review{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1.5rem}}
+  .editor>div:has(>input[type=checkbox]){display:flex;align-items:center;gap:.4em}
+  .editor>div>input[type=checkbox]{order:-1}
+  </style>
+</head>
+<body>
+<nav><b>ProjectWiki</b><a href="/">首页</a><a href="{% url 'entries' %}">基础词条</a>
+<a href="{% url 'plugins' %}">插件管理</a>
+{% if user.is_authenticated %}
+<a href="{% url 'mine' %}">我的贡献</a>
+{% if perms.wiki.review_source %}<a href="{% url 'queue' %}">资料审核</a>{% endif %}
+<form method="post" action="{% url 'logout' %}">{% csrf_token %}<button>退出</button></form>
+{% else %}<a href="{% url 'login' %}?next={{ request.get_full_path|urlencode }}">登录</a>{% endif %}</nav>
+{% if not plugins %}<p>基础模式 · 未启用插件</p>{% endif %}
+<main id="main">{% for message in messages %}<p role="status">{{ message }}</p>{% endfor %}
+{% block main %}{% endblock %}</main>
+</body></html>

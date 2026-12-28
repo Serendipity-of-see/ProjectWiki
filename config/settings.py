@@ -1,0 +1,154 @@
+"""Local demo by default. Normal sites require an explicit key and separate database."""
+
+import os
+from pathlib import Path
+
+from django.core.exceptions import ImproperlyConfigured
+from django.core.management.utils import get_random_secret_key
+
+BASE_DIR = Path(__file__).resolve().parent.parent
+LOCAL = BASE_DIR / ".local"
+DEMO = os.environ.get("PROJECTWIKI_DEMO", "1") == "1"
+DEBUG = DEMO and os.environ.get("PROJECTWIKI_DEBUG", "1") == "1"
+SECRET_KEY = os.environ.get("PROJECTWIKI_SECRET", "")
+if not SECRET_KEY:
+    if not DEMO:
+        raise ImproperlyConfigured("Set PROJECTWIKI_SECRET for non-demo use.")
+    LOCAL.mkdir(mode=0o700, exist_ok=True)
+    key_file = LOCAL / "demo-secret"
+    if not key_file.exists():
+        key_file.write_text(get_random_secret_key(), encoding="utf-8")
+    SECRET_KEY = key_file.read_text(encoding="utf-8")
+
+ALLOWED_HOSTS = ["localhost", "127.0.0.1", "[::1]"]
+if not DEMO:
+    ALLOWED_HOSTS += os.getenv("PROJECTWIKI_HOSTS", "").split()
+    SESSION_COOKIE_SECURE = CSRF_COOKIE_SECURE = True
+    SECURE_SSL_REDIRECT = True
+
+ROOT_URLCONF = "config.urls"
+WSGI_APPLICATION = "config.wsgi.application"
+INSTALLED_APPS = [
+    "django.contrib.admin",
+    "django.contrib.auth",
+    "django.contrib.contenttypes",
+    "django.contrib.sessions",
+    "django.contrib.messages",
+    "django.contrib.staticfiles",
+    "rest_framework",
+    "rest_framework.authtoken",
+    "wiki",
+]
+MIDDLEWARE = [
+    "django.middleware.security.SecurityMiddleware",
+    "django.contrib.sessions.middleware.SessionMiddleware",
+    "django.middleware.common.CommonMiddleware",
+    "django.middleware.csrf.CsrfViewMiddleware",
+    "django.contrib.auth.middleware.AuthenticationMiddleware",
+    "django.contrib.messages.middleware.MessageMiddleware",
+    "django.middleware.clickjacking.XFrameOptionsMiddleware",
+]
+TEMPLATES = [
+    {
+        "BACKEND": "django.template.backends.django.DjangoTemplates",
+        "APP_DIRS": True,
+        "OPTIONS": {
+            "context_processors": [
+                "django.template.context_processors.request",
+                "django.contrib.auth.context_processors.auth",
+                "django.contrib.messages.context_processors.messages",
+                "wiki.context.site",
+            ]
+        },
+    }
+]
+DATABASES = {
+    "default": {
+        "ENGINE": "django.db.backends.sqlite3",
+        "NAME": BASE_DIR / ("demo.sqlite3" if DEMO else "projectwiki.sqlite3"),
+        "OPTIONS": {"transaction_mode": "IMMEDIATE", "timeout": 5},
+    }
+}
+DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
+AUTH_PASSWORD_VALIDATORS = [
+    {"NAME": "django.contrib.auth.password_validation." + name}
+    for name in (
+        "UserAttributeSimilarityValidator",
+        "MinimumLengthValidator",
+        "CommonPasswordValidator",
+        "NumericPasswordValidator",
+    )
+]
+LANGUAGE_CODE = "zh-hans"
+TIME_ZONE = "Asia/Shanghai"
+USE_TZ = True
+STATIC_URL = "/static/"
+STATIC_ROOT = BASE_DIR / ".local" / "static"
+LOGIN_URL = "/login/"
+LOGIN_REDIRECT_URL = LOGOUT_REDIRECT_URL = "/"
+# A deployment can omit any bundled provider, including all of them.
+_BUILTINS = {
+    "discovery": "wiki.catalog",
+    "grouping": "wiki.grouping",
+    "workspace": "wiki.workspace",
+}
+_ENABLED = {x.strip() for x in os.getenv("PROJECTWIKI_PLUGINS", ",".join(_BUILTINS)).split(",")}
+PROJECTWIKI_PLUGINS = {
+    key: os.getenv(f"PROJECTWIKI_{key.upper()}_PROVIDER", path)
+    for key, path in _BUILTINS.items()
+    if key in _ENABLED
+}
+# Trusted module paths are site configuration. Browser cookies only contain the short IDs.
+PROJECTWIKI_METHODS = {
+    "identity": {
+        "default": ("标识、别名与主页", "wiki.discovery.identity.align"),
+        "exact": ("仅匹配标识", "wiki.discovery.identity.exact_ids"),
+    },
+    "classification": {
+        "default": ("沿用登记分类", "wiki.discovery.classification.classify"),
+        "usage": ("按用法数量分类", "wiki.discovery.classification.by_usage"),
+    },
+    "retrieval": {
+        "default": ("名称与词条全文", "wiki.discovery.retrieval.retrieve"),
+        "names": ("仅名称、别名与标识", "wiki.discovery.retrieval.names_only"),
+    },
+    "judgment": {
+        "default": ("按版本与用法判断", "wiki.discovery.decisions.decide"),
+        "corroborated": ("肯定结论需两条资料", "wiki.discovery.decisions.corroborated"),
+    },
+    "statistics": {
+        "default": ("按原始词条去重", "wiki.discovery.statistics.statistics"),
+        "external": ("只统计外部来源", "wiki.discovery.statistics.external_only"),
+    },
+}
+PROJECTWIKI_METHOD_DEFAULTS = {}
+for _slot, _choices in PROJECTWIKI_METHODS.items():
+    _choices["off"] = ("停用", "")
+    _prefix = f"PROJECTWIKI_{_slot.upper()}"
+    if _custom := os.getenv(f"{_prefix}_PROVIDER"):
+        _choices["custom"] = ("站点自定义", _custom)
+    PROJECTWIKI_METHOD_DEFAULTS[_slot] = os.getenv(
+        f"{_prefix}_METHOD", "custom" if _custom else "default"
+    )
+
+# Extra source schemas are installed by the site, independent of optional readers.
+PROJECTWIKI_ENTRY_TYPES = tuple(
+    path.strip() for path in os.getenv("PROJECTWIKI_ENTRY_TYPES", "").split(",") if path.strip()
+)
+# Named source sets let a producer declare that newly admitted members change its output.
+# Extra collection filters may narrow the declared domain but never widen it.
+PROJECTWIKI_COLLECTION_LIMITS = {
+    "software.feedback": {
+        "entry__type_key": "software.source",
+        "type_version": 1,
+        "attributes__source_type__in": ("feedback", "experience"),
+    }
+}
+PROJECTWIKI_INPUT_COLLECTIONS = {"software.feedback": {}}
+FEEDBACK_GROUPER = os.getenv("PROJECTWIKI_GROUPER", "wiki.grouping.by_source")
+REST_FRAMEWORK = {
+    "DEFAULT_AUTHENTICATION_CLASSES": ["rest_framework.authentication.TokenAuthentication"],
+    "DEFAULT_PERMISSION_CLASSES": ["rest_framework.permissions.IsAuthenticated"],
+    "DEFAULT_RENDERER_CLASSES": ["rest_framework.renderers.JSONRenderer"],
+    "DEFAULT_PARSER_CLASSES": ["rest_framework.parsers.JSONParser"],
+}

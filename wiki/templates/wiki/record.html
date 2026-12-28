@@ -1,0 +1,35 @@
+{% extends 'wiki/base.html' %}
+{% block title %}{{ row.title }}{% endblock %}
+{% block main %}
+<div class="narrow">
+<a href="{% url 'detail' software.pk %}">← {{ software.name }}</a>
+<article class="panel block">
+<div class="meta"><span class="chip">{{ row.label }}</span> 修订 {{ row.number }} · {{ row.category }} {% if row.entry.simulated %}· 模拟资料{% endif %}</div>
+<h1>{{ row.title }}</h1>
+{% if row.status == 'superseded' %}<p class="notice">此为历史内容。<a href="{% url 'record' row.entry_id %}">查看当前修订</a></p>{% endif %}
+{% if row.entry.kind == 'claim' and row.trusted and not row.usable %}<p class="notice">该分析不参与当前推荐，请复查适用情况。</p>{% endif %}
+<p class="copy">{{ row.text|linebreaksbr }}</p>
+{% if row.url %}<a class="external" href="{{ row.url }}" rel="noreferrer" target="_blank">{{ row.url }} ↗</a>{% endif %}
+<dl><dt>软件版本</dt><dd>{{ row.version|default:"未知" }}</dd>
+{% if row.entry.kind == 'claim' %}
+<dt>分析者</dt><dd>{{ row.author }}</dd><dt>条件</dt><dd>{{ row.condition }}</dd>
+<dt>判断</dt><dd>{% if row.attributes.verdict == 'yes' %}有依据{% elif row.attributes.verdict == 'no' %}有冲突{% else %}待验证{% endif %}</dd>
+{% else %}
+<dt>原始发布日期</dt><dd>{{ row.published_at|date:'Y-m-d'|default:'未知' }}</dd>
+<dt>最近核对</dt><dd>{{ row.checked_at|date:'Y-m-d H:i'|default:'未知' }}</dd>
+{% for log in row.reviews.all %}<dt>{% if log.action == 'verify' %}独立复核{% elif log.user_id == row.author_id %}本人审核{% else %}核验人{% endif %}</dt><dd>{{ log.user }} · {{ log.created_at|date:'Y-m-d' }}</dd>{% endfor %}
+{% endif %}
+<dt>站内记录时间</dt><dd>{{ row.created_at|date:'Y-m-d H:i' }}</dd></dl>
+{% for ref in row.evidence.all %}<p><a href="{% url 'record' ref.entry_id %}?revision={{ ref.number }}">依据 · {{ ref.title }} · 修订 {{ ref.number }}</a>{% if ref.entry.current_id != ref.id %} · 已有新版{% endif %}</p>{% endfor %}
+{% if row.status == "published" %}
+<div class="actions flow">{% if can_edit %}<a class="outline" href="{% url 'edit' software.pk row.entry.kind row.entry_id %}">{% if row.entry.kind == 'claim' %}修订分析{% else %}提交更正{% endif %}</a>{% endif %}
+<a href="{% url 'compose' software.pk 'claim' %}{% if row.entry.kind == 'source' %}?evidence={{ row.pk }}{% endif %}">新增判断</a></div>
+{% endif %}
+</article>
+<section class="panel block"><h2>修订历史</h2>
+{% for rev in history %}<p><a href="?revision={{ rev.number }}">修订 {{ rev.number }} · {{ rev.created_at|date:'Y-m-d H:i' }} · {{ rev.title }}</a></p>{% endfor %}
+</section>
+{% if perms.wiki.review_source and row.entry.kind == 'source' and row.status == "published" %}
+{% include 'wiki/core/moderate.html' with revision_id=row.id %}
+{% endif %}
+</div>{% endblock %}

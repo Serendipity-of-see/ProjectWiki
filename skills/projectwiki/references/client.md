@@ -1,0 +1,120 @@
+# ProjectWiki 客户端
+
+独立调研不用启动网站。用户指定并允许连接站点后，才运行查询和取回词条的命令。离线预览只需 Python 3.12 标准库和本地草稿。
+
+以下 PowerShell 示例从 ProjectWiki 项目根目录运行。单独使用 Skill 时，把路径改到其所在目录。请核对站点地址，示例中的端口对应本机开发站。
+
+```powershell
+$client = ".\skills\projectwiki\scripts\projectwiki.py"
+$draft = ".\skills\projectwiki\references\backup.json"
+$site = "http://127.0.0.1:8001"
+python -X utf8 -B -S $client --help
+```
+
+联网操作在命令名前指定 `--site`，只填协议、域名和可选端口。远端须用 HTTPS。本机 HTTP 限 `127.0.0.1`、`localhost` 或 `[::1]`。客户端直连指定站点，不跟随重定向。站点不可达时继续独立调研，说明哪些站内记录未能核对。
+
+## 复用共享结果和关系
+
+```powershell
+python -X utf8 -B -S $client --site $site results joplin-backup
+```
+
+在启用了软件发现的站点，`results` 列出该软件可公开的加工版本。先按 `state=active` 选择适用结果，核对 `scope`、`producer` 和 `algorithm_version`。`parents` 对应精确上游结果 ID，`inputs` 给出原文 UUID 和版号。通过 `object` 带 `--revision` 核对引用。只在同一套分组中按词条去重，别把不同算法的次数相加。待复查、被替代和已撤销的版本仅供回查。
+
+开发者搜索返回的 `relations[].id` 可传给 `relation` 子命令查看版本历史。只有 `effective=true` 的关系可用作当前依据。旧站点没有此接口时，仍可按检索结果核对原始引用。
+
+## 匿名查询与取回词条
+
+使用 `search Joplin --basic` 直接查询基础词条，用 `object $objectId --basic` 读取具体来源。实体保留短标识，原始资料带 UUID。留意 `type_key` 和 `type_version`，它们标识资料类型及其字段定义版本。独立客户端不共享网站的浏览器设置。
+
+先看响应有无 `mode=basic`。基础模式按文字匹配记录，不做分类、聚合和推荐。若存在 `unapplied`，向用户说明其中的筛选条件尚未执行。软件发现停用或不可用时也可能返回这一模式。此时可以读原文并继续独立核对，不能将缺少分析解读成没有符合需求的软件。
+
+```powershell
+python -X utf8 -B -S $client --site $site search "笔记备份" --must monthly --must attachments --prefer bundled
+python -X utf8 -B -S $client --site $site search --candidate joplin-backup --must "按月保留" --preset developer --page 1
+```
+
+- 软件发现返回 `methods` 时，先看 `warnings` 和 `method_notes`。遇到 `off` 或 `failed`，说明对应筛选或判断限制。`unused` 表示这次没有调用。统计为 `null` 表示未统计，不要当成零。肯定结论需两条资料的规则按原始词条去重，无法证明存在两个独立用户。
+- `search` 发送可选的公开检索词。`--must` 是硬条件，`--prefer` 是偏好，`--candidate` 优先用软件的 `slug` 限定候选。默认身份对齐也接受唯一匹配的名称、别名或主页。未匹配时可去掉该限制重新搜索。这三个选项都能重复。隐私要求只在本地筛选。预设为 `user` 或 `developer`，默认 `user`，不会改变权限。开发者预设还返回 `relations`，明确区分实际随附和仅供参考的关系，保留来源及其修订。用 `page` 和 `pages` 判断是否还有下一页。
+- 先看 `unrecognized` 和每项的 `checks`，再看其他用法 `alternatives`。同一种用法须满足所有硬条件才算 `match`。其余分为待验证 `unknown`、不符合 `fail` 和无硬条件时的候选 `candidate`。检索词中的要求要另列为硬条件才能参与判定。
+- 从 `claims[].entry_id`、`citations[].entry_id` 或 `new_sources` 取词条 UUID。`new_sources` 提示还有未用于现行判断的资料。先看原文，再决定能否补上缺口。将下例的编号替换为实际值。
+
+```powershell
+$objectId = "词条 UUID"
+python -X utf8 -B -S $client --site $site object $objectId
+python -X utf8 -B -S $client --site $site object $objectId --revision 1
+```
+
+默认取当前公开版本。`--revision` 指定词条内的版号 `number`。核对 `current`、原文链接、版本和核验时间。分析还要看 `effective` 和实际引用的原始修订。历史版本、个人分析和模拟材料各自标明用途。
+
+## 本地预览与提交
+
+```powershell
+python -X utf8 -B -S $client preview $draft
+```
+
+`preview` 只读本地文件，不联网、不索要令牌。示例[backup.json](backup.json)含 S31 发行记录和 S30 提案两项，供分次演示。预览检查字段格式，是否重复、能否修改、引用是否有效由站点核对。确认可公开的事实、出处和必要条件，删掉私人路径、个人信息以及链接中的凭据。
+
+**以下操作由用户本人在交互终端执行。** 助手不得代选、代确认或读取令牌。无法在终端交互时，改用网站手动核对与提交。
+
+```powershell
+python -X utf8 -B -S $client --site $site submit $draft
+```
+
+1. 核对目标站点。每项输入 `y` 选中，回车跳过，`q` 取消全部。只想分享 S31 时，选第一项并跳过第二项。
+2. 核对最终展示的请求正文，保留 `request_id`。输入大写 `SEND` 确认，其他输入取消。要修改内容或更换站点，取消后重新预览。
+3. 仅在隐藏输入提示中输入该站普通贡献者的令牌。不要把令牌放进聊天、命令行、草稿或地址。原始资料先待审，个人分析可署名发布，发布后仍需区分个人观点与站点判断。
+
+### 草稿字段
+
+UTF-8 JSON 顶层只放 `items` 数组，共 1 至 20 项。每项使用下表字段，不接受附带的会话、私有备注或其他未列出的字段。
+
+| 适用范围 | 填写方式 |
+| --- | --- |
+| 每项必填 | `kind` 为 `source` 或 `claim`。填写 `title`（≤180 字）、`text`（≤10000 字）。可选适用版本 `version`（≤80 字） |
+| 修订已有词条 | 先取回现行版本。填写 `object_id` 和 `base`，后者取现行的 `number`。保留原有关联对象、类型与出处。新增时省略这两个字段 |
+| 普通原始资料 `source` | 填 `type_key` 为 `core.source`，`type_version` 为整数 `1`，以及公开原文 `url`（≤1000 字）。可选 `published_at`（YYYY-MM-DD）。如需关联对象，另填其站内标识 `entity`（最多 100 个英文字母、数字、下划线或连字符） |
+| 软件资料与分析 | 均需用 `software` 填站内软件标识（≤100 字），省略 `type_key`、`type_version` 和 `entity`。需要站点开启软件发现 |
+| 软件原始资料 `source` | `source_type` 为 `release`、`proposal`、`docs` 或 `feedback` 时填公开原文 `url`（≤1000 字）。站内原创体验用 `experience` 并省略链接。可选 `published_at`（YYYY-MM-DD）、`tags`（至多 20 个标签，每个≤40 字） |
+| 署名分析 `claim` | 填站内条件标识 `condition`、判断 `verdict`（`yes`、`no`、`unknown`）和依据数组 `evidence`。用法标识 `path` 默认为 `default`。`condition` 与 `path` 各限 80 字 |
+
+`evidence` 填 1 至 20 个互不重复的正整数，取自同一软件当前可见、已核验的原始资料的 `revision_id`。勿填词条 UUID、词条内版号或示例标签 S31。新原文须先获核验，再另交引用它的分析。
+
+关闭软件发现后仍能提交普通原始资料。以下示例使用占位链接，只供离线预览。客户端不接受 `attributes` 或自定义类型，涉及这些字段时请在网站核对后投稿。已有软件资料的公共字段也可在基础词条页更正，保留原有类型。
+
+```json
+{
+  "items": [{
+    "kind": "source",
+    "type_key": "core.source",
+    "type_version": 1,
+    "title": "馆藏目录",
+    "text": "公开索引",
+    "url": "https://example.org/library/1"
+  }]
+}
+```
+
+## 查本人回执
+
+提交超时、中断或回执不完整时，结果仍待确认。保留原站点和账号，用实际请求编号查询。客户端不会自动重传。
+
+```powershell
+$requestId = "提交前显示的请求 UUID"
+python -X utf8 -B -S $client --site $site receipt $requestId
+```
+
+回执按所选顺序列出 `object_id`、`revision_id`、`number`、`status` 和 `reused`。状态会随审核改变。
+
+| `status` | 含义 |
+| --- | --- |
+| `pending` | 待核验 |
+| `published` | 已发布 |
+| `reused` | 沿用已有的正式修订 |
+| `rejected` | 已拒绝 |
+| `superseded` | 已被其他修订取代 |
+| `withdrawn` | 已撤回 |
+
+`reused` 布尔值表示是否沿用了已有修订。已有待审项也可被沿用，仍要看 `status`。
+
+若找不到回执，先核对站点、账号和请求编号。确认需要重发同一请求时，用户可在 `submit $draft` 后追加 `--request-id $requestId`，按原顺序选择完全相同的条目并再次核对。遇到 HTTP 409 时检查原回执和当前版本。修改过的内容须重新预览并使用新编号。

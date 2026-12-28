@@ -1,0 +1,4 @@
+<details class="checks"><summary>逐项查看依据</summary>
+{% for check in checks %}<p><strong>{{ check.label }}</strong> · {% if check.required %}必须{% else %}偏好{% endif %}<br>{{ check.reason }}
+{% for ref in check.citations %}<br><a href="{% url 'record' ref.entry_id %}?revision={{ ref.number }}">{{ ref.title }}</a>{% endfor %}</p>{% endfor %}
+</details>

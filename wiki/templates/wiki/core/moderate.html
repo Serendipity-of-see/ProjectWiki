@@ -1,0 +1,12 @@
+<details class="panel block">
+  <summary>复核或撤回原始资料</summary>
+  <form method="post" action="{% url 'decide' revision_id %}" class="editor">
+    {% csrf_token %}
+    <label>原因<input name="reason" maxlength="2000" placeholder="撤回时必须填写"></label>
+    <p>独立复核须由提交人和已有审核人以外的人员完成。</p>
+    <button class="outline" name="action" value="verify">独立复核</button>
+    <p>撤回会移除该词条全部版本的正文并停止公开展示。</p>
+    <label><input type="checkbox" name="withdraw_confirm" value="yes">确认移除所有版本</label>
+    <button class="danger" name="action" value="withdraw">撤回资料</button>
+  </form>
+</details>

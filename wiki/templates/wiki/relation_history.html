@@ -1,0 +1,22 @@
+{% extends 'wiki/base.html' %}
+{% block title %}关系历史{% endblock %}
+{% block main %}
+<h1>关系历史</h1>
+<p><a href="{% url 'detail' relation.source_id %}?preset=developer">{{ relation.source.name }}</a>
+ → <a href="{% url 'detail' relation.target_id %}?preset=developer">{{ relation.target.name }}</a></p>
+{% for row in history %}
+<section class="panel block">
+  <div class="row"><h2>第 {{ row.number }} 版 · {% if row.kind == 'bundles' %}实际随附{% elif row.kind == 'reference' %}开发参考{% else %}{{ row.kind }}{% endif %}</h2>
+  <span class="chip">{% if row.effective %}可复用{% elif row.current %}依据已变化 · 待复查{% else %}历史版本{% endif %}</span></div>
+  <p>{{ row.title }}</p>
+  <p class="meta">{{ row.author|default:"旧数据，未记录维护人" }}{% if row.created_at %} · {{ row.created_at }}{% endif %}</p>
+  <a href="{% url 'record' row.evidence.entry_id %}?revision={{ row.evidence.number }}">{{ row.evidence.title }} · 修订 {{ row.evidence.number }}</a>
+</section>
+{% empty %}<p>当前没有可公开的版本。可重新指定已核验的依据。</p>{% endfor %}
+{% if form %}
+<section class="panel block"><h2>修订这条关系</h2>
+<p class="muted">原始资料更正后须重新核对关系。选择依据并保存后，旧版继续引用当时的修订。</p>
+<form class="editor" method="post">{% csrf_token %}{{ form.as_div }}<button class="primary">保存关系</button></form>
+</section>
+{% endif %}
+{% endblock %}

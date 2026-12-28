@@ -1,0 +1,15 @@
+<section class="panel compare"><div class="row"><h3>同一用法下的对比</h3><a href="?{{ params }}">清空</a></div>
+{% if compare|length == 1 %}<p>再勾选一款软件进行比较。</p>{% endif %}
+<div class="scroll"><table>
+<thead><tr><th>软件</th>{% for item in compare %}<th><a href="{% url 'detail' item.slug %}?{{ request.GET.urlencode }}">{{ item.name }}</a></th>{% endfor %}</tr></thead>
+<tbody><tr><th>用法</th>{% for item in compare %}<td>{{ item.path_label }}</td>{% endfor %}</tr>
+{% if must %}<tr><th>整体判断</th>{% for item in compare %}<td>
+<strong class="status {{ item.status }}">{% if item.status == 'match' %}完全符合{% elif item.status == 'fail' %}不符合{% else %}待验证{% endif %}</strong>
+<p>{{ item.reason }}</p></td>{% endfor %}</tr>{% endif %}
+<tr><th>用户反馈</th>{% for item in compare %}<td>{% if item.counts.feedback is None %}未统计{% else %}{{ item.counts.feedback }} 条{% endif %}</td>{% endfor %}</tr>
+{% for check in compare.0.checks %}<tr><th>{{ check.label }}</th>
+{% for item in compare %}{% for cell in item.checks %}{% if cell.key == check.key %}
+<td><details><summary>{% if cell.verdict == "yes" %}有依据{% elif cell.verdict == "no" %}有冲突{% else %}待验证{% endif %}</summary>{{ cell.reason }}
+{% for ref in cell.citations %}<p><a href="{% url 'record' ref.entry_id %}?revision={{ ref.number }}">{{ ref.title }}</a></p>{% endfor %}</details></td>
+{% endif %}{% endfor %}{% endfor %}</tr>{% endfor %}
+</tbody></table></div></section>

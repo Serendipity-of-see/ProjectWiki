@@ -1,0 +1,12 @@
+<article class="note">
+<div class="meta">{% if row.entry.simulated %}<span class="chip amber">模拟资料 · 不参与推荐</span>
+{% elif row.entry.kind == 'claim' and row.trusted and not row.usable %}<span class="chip amber">依据有变 · 需复查</span>
+{% else %}<span class="chip">{{ row.label }}</span>{% endif %}
+{% if row.entry.kind == 'claim' %}{{ row.condition.label }}{% else %}{{ row.category }}{% endif %}
+{% if row.version %} · {{ row.version }}{% endif %}</div>
+<a class="title" href="{% url 'record' row.entry_id %}">{{ row.title }} <span>↗</span></a>
+<p>{{ row.text|truncatechars:250 }}</p>
+{% if row.entry.kind == 'claim' %}<div class="muted">分析者 {{ row.author }} · {{ row.evidence.all|length }} 条依据</div>
+{% else %}<div class="row">{% if row.url %}<a target="_blank" rel="noreferrer" href="{{ row.url }}">查看原文 ↗</a>{% endif %}
+<a class="quiet" href="{% url 'compose' software.pk 'claim' %}?evidence={{ row.pk }}">整理为判断</a></div>{% endif %}
+</article>

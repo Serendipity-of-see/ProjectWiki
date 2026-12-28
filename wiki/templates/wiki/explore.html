@@ -1,0 +1,85 @@
+{% extends "wiki/base.html" %}
+{% load static %}
+{% block styles %}<link rel="stylesheet" href="{% static 'wiki/explore.css' %}">{% endblock %}
+{% block main %}
+<form id="explore" method="get">
+  {% for slug in offpage %}<input name="compare" type="hidden" value="{{ slug }}">{% endfor %}
+  <div class="row title-row">
+    <h1>探索软件</h1>
+    <div class="preset">{% include "wiki/preset.html" %}</div>
+  </div>
+  <div class="search-tools">
+    <div class="searchbox">
+      <svg><use href="#search"/></svg>
+      <input type="search" name="q" value="{{ q }}" maxlength="240" placeholder="搜索软件名称、功能或使用场景" aria-label="搜索软件、功能或使用场景" autocomplete="off">
+      <kbd class="work-only">/</kbd>
+      <button class="primary" type="submit">搜索</button>
+    </div>
+    <button type="button" class="outline fold work-only" aria-controls="filter-panel" aria-expanded="true"><svg><use href="#sliders"/></svg>筛选条件{% if must or prefer %}<span class="count">{% with extra=prefer|length %}{{ must|length|add:extra }}{% endwith %}</span>{% endif %}<svg class="cue"><use href="#i-down"/></svg></button>
+  </div>
+  <section id="filter-panel" class="panel filters">
+    <div class="row"><h2>筛选条件</h2><a href="/?preset={{ preset }}&amp;q={{ q|urlencode }}">重置条件</a></div>
+    <p class="muted">勾选必须满足的条件，点星标设为偏好。</p>
+    <div class="filter-grid">
+    {% for condition in conditions %}
+      <div class="filter">
+        <label><input type="checkbox" name="must" value="{{ condition.key }}" {% if condition.key in must %}checked{% endif %}><span>{{ condition.label }}</span></label>
+        <label class="star" title="优先考虑"><input type="checkbox" aria-label="优先考虑 {{ condition.label }}" value="{{ condition.key }}" name="prefer" {% if condition.key in prefer %}checked{% endif %}><span aria-hidden="true">★</span></label>
+      </div>
+    {% endfor %}
+    </div>
+    <button class="primary small">应用条件</button>
+  </section>
+  <div class="steps">{% if must or prefer %}<span class="muted">当前筛选</span>
+    {% for condition in conditions %}{% if condition.key in must or condition.key in prefer %}
+      <button type="button" class="tag work-only" data-remove="{{ condition.key }}">{% if condition.key in prefer %}★ {% endif %}{{ condition.label }}<svg><use href="#i-cross"/></svg></button>
+    {% endif %}{% endfor %}{% endif %}
+    <button type="button" data-back class="link" hidden><svg><use href="#i-undo"/></svg>撤销上一步</button>
+  </div>
+  {% include "wiki/method_notes.html" %}
+  {% if unrecognized %}<p class="notice">未识别条件 {{ unrecognized|join:"、" }}。请调整条件后重试。</p>{% endif %}
+  {% if compare %}{% include "wiki/compare.html" %}{% elif request.GET.compare_mode %}
+    <div class="notice" role="status">勾选下方两到四款软件，再点「对比所选」。</div>
+  {% endif %}
+  <div class="results-bar">
+    <div class="categories" role="group" aria-label="软件分类">
+      <label><input type="radio" name="category" value="" {% if not category %}checked{% endif %}><span>全部软件 <b>{{ catalog_total }}</b></span></label>
+      {% for cat in categories %}
+      <label><input type="radio" name="category" value="{{ cat.name }}" {% if category == cat.name %}checked{% endif %}><span>{{ cat.name }} <b>{{ cat.count }}</b></span></label>
+      {% endfor %}
+      {% if category and not total %}<label><input type="radio" name="category" value="{{ category }}" checked><span>{{ category }} <b>0</b></span></label>{% endif %}
+    </div>
+    <div class="actions tools">
+      <label class="sort">
+        <svg><use href="#i-sort"/></svg><select aria-label="排序方式" name="sort">
+          <option value="relevance" {% if sort == 'relevance' %}selected{% endif %}>默认排序</option>
+          <option value="name" {% if sort == 'name' %}selected{% endif %}>名称排序</option>
+          {% if not methods.statistics or methods.statistics.state == 'active' %}
+            <option value="sources" {% if sort == 'sources' %}selected{% endif %}>资料最多</option>
+            <option value="feedback" {% if sort == 'feedback' %}selected{% endif %}>反馈最多</option>
+          {% endif %}
+        </select><svg><use href="#i-down"/></svg>
+      </label>
+      {% if not plugins.workspace %}<button>应用</button>{% endif %}
+      {% if layouts %}<div class="layouts">
+        {% for option in layouts %}<button type="button" class="icon" data-layout="{{ option.key }}" aria-pressed="{% if option.key == prefs.layout %}true{% else %}false{% endif %}" aria-label="{{ option.label }}视图" title="{{ option.label }}视图"><svg><use href="#i-{{ option.key }}"/></svg></button>{% endfor %}
+      </div>{% endif %}
+    </div>
+  </div>
+  <section id="results" aria-label="搜索结果">
+    {% if not total %}<div class="panel empty"><h2>没有找到匹配的软件</h2><p>可以换个关键词、切换分类，或直接搜索基础词条。</p><a href="{% url 'entries' %}?q={{ q|urlencode }}">查询基础词条</a> · <a href="/">查看全部软件</a></div>{% endif %}
+    {% for key,items in sections %}
+      {% if key == 'fail' %}<details class="excluded"><summary>不符合 · {{ items|length }} 项</summary>
+      {% elif key != 'candidate' %}<h3 class="status {{ key }}">{% if key == 'match' %}完全符合{% else %}待验证{% endif %} · {{ items|length }} 项</h3>{% endif %}
+      {% include layout_template %}
+      {% if key == 'fail' %}</details>{% endif %}
+    {% endfor %}
+    <div class="row result-footer"><span>共 {{ total }} 款软件</span>
+    {% if pages > 1 %}<div class="actions">{% if page > 1 %}<button class="outline" name="page" value="{{ page|add:'-1' }}">上一页</button>{% endif %}{{ page }} / {{ pages }}{% if page < pages %}<button class="outline" name="page" value="{{ page|add:'1' }}">下一页</button>{% endif %}</div>{% endif %}
+    <span class="hint">勾选软件进行对比，最多 4 款</span></div>
+    <div class="comparebar"><span aria-live="polite">已选择 <b id="picked">{{ selected|length }}</b> / 4</span>
+      <button class="link work-only" data-clear type="button">取消选择</button><button class="primary"><svg><use href="#i-columns"/></svg>对比所选</button>
+    </div>
+  </section>
+</form>
+{% endblock %}

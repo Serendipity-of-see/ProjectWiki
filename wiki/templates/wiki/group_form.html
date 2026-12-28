@@ -1,0 +1,11 @@
+<form method="post" action="{% url 'preferences' %}">
+  {% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}{% if software %}#feedback{% endif %}">
+  <div class="group-choices">
+  {% for option in groupers %}
+    <label><input type="radio" name="grouping" value="{{ option.key }}" {% if option.key == prefs.grouping %}checked{% endif %}>
+      <span>{{ option.label }}<small>{{ option.description }}</small></span>
+    </label>
+  {% endfor %}
+  </div>
+  <button class="outline">保存分组方式</button>
+</form>

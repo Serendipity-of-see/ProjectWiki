@@ -1,0 +1,9 @@
+{% extends 'wiki/base.html' %}
+{% block title %}登录{% endblock %}
+{% block main %}
+<section class="panel login block"><h1>登录 ProjectWiki</h1>
+<p>登录后可以贡献资料、跟踪处理进度。</p>
+<form method="post" class="editor">{% csrf_token %}{{ form.as_div }}
+<input type="hidden" name="next" value="{{ next }}"><button class="primary whole">登录</button>
+</form>{% if demo %}<p class="muted">演示账号见项目的 .local/demo-accounts.txt 文件。</p>{% endif %}</section>
+{% endblock %}

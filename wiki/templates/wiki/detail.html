@@ -1,0 +1,52 @@
+{% extends 'wiki/base.html' %}
+{% block title %}{{ software.name }}{% endblock %}
+{% block main %}
+<div class="row crumb"><a href="/?{{ params }}">← 返回探索</a>
+<form class="preset" method="get">
+{% for key,values in request.GET.lists %}{% if key != 'preset' %}{% for value in values %}<input type="hidden" name="{{ key }}" value="{{ value }}">{% endfor %}{% endif %}{% endfor %}
+{% include "wiki/preset.html" %}</form></div>
+<section class="panel head">
+<div class="row"><div class="identity">
+{% include 'wiki/badge.html' with slug=software.pk name=software.name %}<div><h1>{{ software.name }}</h1><span class="category">{{ item.category|default:"未分类" }}</span></div></div>
+<a href="{{ software.homepage }}" rel="noreferrer" target="_blank">访问官网 ↗</a></div>
+<p>{{ software.summary }}</p>
+{% include "wiki/method_notes.html" %}
+{% if not show_section_counts %}
+<p class="muted">{% if item.counts.sources is not None %}按当前算法共计 {{ item.counts.sources }} 条资料，其中 {{ item.counts.feedback }} 条为反馈。{% endif %}下方仍列出全部可见词条。</p>
+{% endif %}
+{% if item.status != "candidate" %}<p class="why {{ item.status }}">{{ item.reason }}</p>{% endif %}
+{% if item.checks %}<h3>当前用法 · {{ item.path_label }}</h3>{% include "wiki/checks.html" with checks=item.checks %}
+{% for other in item.alternatives %}<p>另一用法 · {{ other.path_label }} · {{ other.reason }}</p>{% endfor %}
+{% endif %}
+<div class="actions flow">
+<a class="primary" href="{% url 'compose' software.pk 'source' %}">贡献资料</a>
+<a class="outline" href="{% url 'compose' software.pk 'claim' %}">整理为判断</a>
+{% if demo and software.pk == 'joplin-backup' %}<a href="{% url 'compose' software.pk 'source' %}?sample=S31">演示 S31</a><a href="{% url 'compose' software.pk 'source' %}?sample=S30">演示 S30</a>{% endif %}
+</div>
+</section>
+{% if preset == 'developer' %}
+<section class="panel block"><h2><svg><use href="#code"/></svg>开发参考</h2>
+<p>可先沿用 · {{ item.path_label }}</p>
+{% for rel,other in links %}<div class="note"><a href="{% url 'detail' other.pk %}?{{ params }}">{{ other.name }}</a>
+ · {% if rel.kind == 'bundles' %}实际随附{% else %}可供参考{% endif %}<p>{{ rel.title }}</p>
+<a href="{% url 'record' rel.evidence.entry_id %}?revision={{ rel.evidence.number }}">核对关系依据 →</a>
+{% if rel.id and rel.number %}{% url 'relation_history' rel.id as history_link %}{% if history_link %} · <a href="{{ history_link }}">关系版本 {{ rel.number }}</a>{% endif %}{% endif %}</div>
+{% empty %}{% if not repair_links %}<p class="muted">尚未整理有出处的组件关系。下方保留各项能力及其限制。</p>{% endif %}{% endfor %}
+{% for link in repair_links %}<p><span class="chip amber">待复查</span> <a href="{% url 'relation_history' link.pk %}">核对与 {{ link.other_name }} 的关系</a></p>{% endfor %}
+</section>{% endif %}
+<div class="columns">
+<div>
+<section class="panel block"><h2>适用条件与局限</h2>
+{% for row in claims %}{% include 'wiki/row.html' %}{% empty %}<p class="muted">尚无公开判断，可根据原始资料补充。</p>{% endfor %}
+</section>
+<section class="panel block" id="feedback"><div class="row crumb"><h2>用户反馈 {% if show_section_counts %}<span class="count">{{ feedback|length }}</span>{% endif %}</h2>
+<a href="{% url 'artifact_results' software.pk %}">共享加工结果</a></div>
+{% if plugins.grouping and feedback %}
+<details class="group-settings"><summary>切换分组方式</summary>{% include "wiki/group_form.html" %}</details>
+{% for label,rows in groups %}<h3>{{ label }}</h3>{% for row in rows %}{% include 'wiki/row.html' %}{% endfor %}{% endfor %}
+{% else %}{% for row in feedback %}{% include 'wiki/row.html' %}{% empty %}<p class="muted">还缺使用者的具体反馈。</p>{% endfor %}{% endif %}</section>
+</div>
+<section class="panel block"><h2>原始资料 {% if show_section_counts %}<span class="count">{{ sources|length }}</span>{% endif %}</h2>
+{% for row in sources %}{% include 'wiki/row.html' %}{% empty %}<p class="muted">还没有正式资料。</p>{% endfor %}
+</section></div>
+{% endblock %}

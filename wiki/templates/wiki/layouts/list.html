@@ -1,0 +1,19 @@
+<div class="listing">
+  <div class="table-line headings"><span></span><span>软件名称</span><span>分类</span><span>原始资料</span><span>用户反馈</span><span></span></div>
+  {% for item in items %}
+    <article class="tile" data-slug="{{ item.slug }}">
+      <div class="table-line">
+        {% include 'wiki/pick.html' %}
+        <a class="identity" href="{% url 'detail' item.slug %}?{{ request.GET.urlencode }}">
+          {% include 'wiki/badge.html' with slug=item.slug name=item.name %}
+          <span><strong>{{ item.name }}</strong><small>{% if preset == 'developer' %}{{ item.path_label }}{% else %}{{ item.short_summary }}{% endif %}</small></span>
+        </a>
+        <span class="category">{{ item.category|default:"未分类" }}</span>
+        <span class="metric"><svg><use href="#i-file"/></svg>{% if item.counts.sources is None %}<span class="sr">资料</span>未统计{% else %}{{ item.counts.sources }}<span class="sr">条资料</span>{% endif %}</span>
+        <span class="metric"><svg><use href="#chat"/></svg>{% if item.counts.feedback is None %}<span class="sr">反馈</span>未统计{% else %}{{ item.counts.feedback }}<span class="sr">条反馈</span>{% endif %}</span>
+        <a class="chevron" href="{% url 'detail' item.slug %}?{{ request.GET.urlencode }}" aria-label="查看 {{ item.name }}"><svg><use href="#i-right"/></svg></a>
+      </div>
+      {% include 'wiki/judgment.html' %}
+    </article>
+  {% endfor %}
+</div>

@@ -1,0 +1,115 @@
+{% extends 'wiki/base.html' %}
+{% load static %}
+{% block title %}共享加工结果 · {{ software.name }}{% endblock %}
+{% block styles %}<link rel="stylesheet" href="{% static 'wiki/artifacts.css' %}">{% endblock %}
+{% block main %}
+<div class="artifacts">
+  <a href="{% url 'detail' software.pk %}#feedback">← {{ software.name }} 的用户反馈</a>
+  <h1>共享加工结果</h1>
+  <p class="muted">可分别查看每套分组的原文和统计。一条反馈可能出现在多个组里，合计按原始词条去重。</p>
+  {% if error %}<p class="notice error" role="alert">{{ error }}</p>{% endif %}
+  {% if can_publish and has_feedback %}
+    <div class="actions flow">
+      {% for option in choices %}
+        <form method="post">{% csrf_token %}
+          <input type="hidden" name="action" value="publish">
+          <input type="hidden" name="choice" value="{{ option.choice }}">
+          <input type="hidden" name="base" value="{{ option.base }}">
+          <button class="outline">保存{{ option.label }}</button>
+        </form>
+      {% endfor %}
+    </div>
+    <p class="muted">使用当前公开反馈生成分组和统计。内容与依据均未变时沿用原版本。</p>
+  {% elif can_publish %}
+    <p class="notice">暂无已核验的用户反馈。</p>
+  {% elif can_edit %}
+    <p class="notice">当前仅可管理已有结果。启用支持保存的<a href="{% url 'plugins' %}">反馈分组插件</a>后可生成新结果。</p>
+  {% endif %}
+
+  {% for card in cards %}
+    <article class="panel block artifact" id="result-{{ card.id }}">
+      <div class="row">
+        <h2>{{ card.label }} · 第 {{ card.number }} 版</h2>
+        <span class="chip {{ card.state }}{% if card.state == 'stale' %} amber{% endif %}">{{ card.status }}</span>
+      </div>
+      <div class="meta">
+        <span>{{ card.producer }} · {{ card.algorithm_version }}</span>
+        <span>{{ card.scope.coverage }}</span>
+        <span>{{ card.author }} · {{ card.time|date:"Y-m-d H:i" }}</span>
+      </div>
+      {% if card.state == 'withdrawn' %}
+        <p class="muted">{{ card.withdrawn_by }} 已撤销此版本，停止复用。</p>
+      {% elif card.state == 'stale' %}
+        <p class="why unknown">依据或反馈范围已变化。以下内容仅供回查，请先核对原文再重新整理。</p>
+      {% elif card.state == 'superseded' %}
+        <p class="muted">这套分组已有新版，以下保留当时的引用。</p>
+      {% endif %}
+      {% if card.groups %}
+        <dl class="groups">
+          {% for group in card.groups %}
+            <dt>{{ group.name }} {% if group.size is not None %}<span class="count">{{ group.size }}</span>{% endif %}</dt>
+            <dd>
+              {% for ref in group.refs %}
+                <a href="{% url 'record' ref.entry_id %}?revision={{ ref.number }}">{{ ref.title }} · 修订 {{ ref.number }}{% if not ref.current %}（已有新版）{% endif %}</a>
+              {% endfor %}
+            </dd>
+          {% endfor %}
+        </dl>
+        {% if card.current_stats %}
+          <p>去重合计 <strong>{{ card.current_stats.payload.overall }}</strong> 条反馈</p>
+        {% endif %}
+      {% elif card.state != 'withdrawn' %}
+        <p class="muted">暂时无法显示此格式的分组，仍可核对版本来源。</p>
+      {% endif %}
+      <details>
+        <summary>版本来源与依赖</summary>
+        <div class="provenance">
+          <p>分组编号 <code>{{ card.id }}</code></p>
+          {% if card.previous %}<p><a href="#result-{{ card.previous.id }}">上一版 · 第 {{ card.previous.number }} 版</a></p>{% endif %}
+          {% if card.origin %}
+            <p>另存自 <a href="#result-{{ card.origin.id }}">{{ card.origin.producer }} · 第 {{ card.origin.number }} 版</a>，独立引用下列原文。</p>
+          {% endif %}
+          {% for ref in card.inputs %}
+            <p>输入 <a href="{% url 'record' ref.entry_id %}?revision={{ ref.number }}">{{ ref.title }} · 修订 {{ ref.number }}</a> · 修订编号 {{ ref.revision_id }}</p>
+          {% endfor %}
+          {% for result in card.stats %}
+            <p id="result-{{ result.id }}">下游统计 · {{ result.producer }} · {{ result.algorithm_version }} · 第 {{ result.number }} 版 · {{ result.status }}</p>
+            <p class="muted">统计编号 <code>{{ result.id }}</code> · {{ result.author }} · {{ result.scope.coverage }}</p>
+          {% endfor %}
+        </div>
+      </details>
+      {% if can_edit and card.can_withdraw %}
+        <div class="edit-tools">
+          {% if can_publish and card.groups and card.state == 'active' and card.producer != 'manual' %}
+            <details>
+              <summary>重命名并另存人工分组</summary>
+              <form method="post" class="editor">{% csrf_token %}
+                <input type="hidden" name="action" value="manual">
+                <input type="hidden" name="artifact" value="{{ card.id }}">
+                <input type="hidden" name="base" value="{{ card.manual_base }}">
+                <p class="muted">人工分组引用同一批原文，撤销算法分组不会删除人工修订。{% if card.manual_base %}保存时会保留原有人工版本。{% endif %}</p>
+                <label>组名（每行一个，按上方顺序填写）
+                  <textarea name="names" rows="5" required>{% for group in card.editable_groups %}{{ group.name }}{% if not forloop.last %}
+{% endif %}{% endfor %}</textarea>
+                </label>
+                <button class="outline small">另存人工分组</button>
+              </form>
+            </details>
+          {% endif %}
+          <details>
+            <summary class="remove">撤销这套分组</summary>
+            <form method="post">{% csrf_token %}
+              <input type="hidden" name="action" value="withdraw">
+              <input type="hidden" name="artifact" value="{{ card.id }}">
+              <p>撤销后停止复用此版本，依赖它的统计需要复查。原文与其他分组保留。</p>
+              <button class="outline small remove">确认撤销</button>
+            </form>
+          </details>
+        </div>
+      {% endif %}
+    </article>
+  {% empty %}
+    <div class="panel block empty"><h2>尚无共享结果</h2><p>可以先查看<a href="{% url 'detail' software.pk %}#feedback">原始反馈</a>。维护者保存分组后，其他人就能复用。</p></div>
+  {% endfor %}
+</div>
+{% endblock %}

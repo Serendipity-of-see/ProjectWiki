@@ -1,0 +1,37 @@
+<dialog id="appearance" aria-labelledby="style-heading">
+  <div class="row"><h2 id="style-heading">界面外观</h2><button class="icon" data-close aria-label="关闭"><svg><use href="#i-cross"/></svg></button></div>
+  <form method="post" action="{% url 'preferences' %}" id="style-form">
+    {% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}">
+    <fieldset><legend>配色主题</legend>
+      <div class="styles">
+      {% for choice in themes %}
+        <label><input type="radio" name="theme" value="{{ choice.key }}" data-href="{{ choice.href }}" {% if choice.key == prefs.theme %}checked{% endif %}>
+          <span class="swatch {{ choice.key }}"><i></i><i></i><i></i></span><b>{{ choice.label }}</b>
+        </label>
+      {% endfor %}</div>
+    </fieldset>
+    {% if plugins.discovery %}
+    <fieldset><legend>搜索结果布局</legend>
+      <div class="styles">
+      {% for choice in layouts %}
+        <label><input type="radio" name="layout" value="{{ choice.key }}" {% if choice.key == prefs.layout %}checked{% endif %}>
+          <svg><use href="#i-{{ choice.key }}"/></svg><b>{{ choice.label }}</b>
+          <small>{{ choice.description }}</small>
+        </label>
+      {% endfor %}</div>
+    </fieldset>
+    {% endif %}
+    <p class="muted">仅在此浏览器生效。管理已启用的功能请前往<a href="{% url 'plugins' %}">插件管理</a>。</p>
+    <p class="error" role="alert" hidden></p>
+    <div class="actions"><button class="outline" type="button" data-close>取消</button><button class="primary">应用外观</button></div>
+  </form>
+</dialog>
+<dialog id="help" aria-labelledby="guide-heading">
+  <div class="row"><h2 id="guide-heading">使用指南</h2><button class="icon" data-close aria-label="关闭"><svg><use href="#i-cross"/></svg></button></div>
+  <h3>查原文</h3><p>在<a href="{% url 'entries' %}">基础词条</a>中搜索标题、正文或网址，打开具体修订，或者导出匹配的公开资料。</p>
+  {% if plugins.discovery %}
+  <h3>按条件选软件</h3><p>先搜软件名，再展开筛选条件。勾选必须项，点星标设置偏好。选中两款以上软件可并排对比，最多四款。</p>
+  <h3>核对依据</h3><p>切换到开发参考，查看已有组件和相关经验。资料数量代表收录记录，无法推断真实使用人数。</p>
+  {% endif %}
+  <h3>更换插件</h3><p>在<a href="{% url 'plugins' %}">插件管理</a>停用功能或恢复默认插件。操作不会删除已收录的资料。</p>
+</dialog>

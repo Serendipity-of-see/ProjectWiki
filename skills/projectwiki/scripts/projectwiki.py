@@ -1,0 +1,433 @@
+"""ProjectWiki v1 client. Only interactive submit can send contributions."""
+
+import argparse
+import getpass
+import http.client
+import json
+import re
+import sys
+import warnings
+from datetime import date
+from ipaddress import ip_address
+from pathlib import Path
+from urllib.parse import parse_qsl, urlsplit
+from uuid import UUID, uuid4
+
+MAX_RESPONSE = 4 * 1024 * 1024
+MAX_ITEMS = 20
+RECEIPT_STATUSES = ("pending", "published", "reused", "rejected", "superseded", "withdrawn")
+COMMON = ("kind", "title", "text", "version", "object_id", "base")
+CORE_SOURCE = ("type_key", "type_version", "entity", "url", "published_at")
+EXTRA = {
+    "source": ("software", "url", "source_type", "published_at", "tags"),
+    "claim": ("software", "condition", "path", "verdict", "evidence"),
+}
+SOURCE_TYPES = ("release", "proposal", "docs", "feedback", "experience")
+SENSITIVE_KEYS = {
+    "token",
+    "access_token",
+    "accesstoken",
+    "refresh_token",
+    "id_token",
+    "key",
+    "api_key",
+    "apikey",
+    "sig",
+    "signature",
+    "x_amz_signature",
+    "x_goog_signature",
+    "password",
+    "passwd",
+    "secret",
+    "client_secret",
+}
+
+
+class ClientError(Exception):
+    """Only safe, local diagnostics may be shown in the terminal."""
+
+
+def site_origin(value):
+    match = re.fullmatch(r"(https?)://([a-z0-9.-]+|\[::1\])(?::([0-9]{1,5}))?/?", value.lower())
+    if not match or not value.isascii():
+        raise argparse.ArgumentTypeError("站点只填写协议、域名和可选端口，不带凭据或路径。")
+    scheme, host, port = match.groups()
+    if host != "[::1]" and (
+        len(host) > 253
+        or any(
+            not 1 <= len(label) <= 63 or label.startswith("-") or label.endswith("-")
+            for label in host.split(".")
+        )
+    ):
+        raise argparse.ArgumentTypeError("站点域名无效。")
+    if port and not 1 <= int(port) <= 65535:
+        raise argparse.ArgumentTypeError("端口无效。")
+    if scheme == "http":
+        if host not in ("127.0.0.1", "localhost", "[::1]"):
+            raise argparse.ArgumentTypeError("远端站点必须使用 HTTPS。")
+        if host == "localhost":
+            host = "127.0.0.1"
+    return f"{scheme}://{host}" + (f":{int(port)}" if port else "")
+
+
+def serialize(data):
+    # Escape terminal controls and bidi overrides in both the preview and the wire body.
+    result = json.dumps(data, indent=2, ensure_ascii=False, allow_nan=False)
+    return re.sub(
+        r"[\x7f-\x9f\u061c\u200b-\u200f\u2028-\u202e\u2066-\u2069\ud800-\udfff]",
+        lambda match: json.dumps(match[0])[1:-1],
+        result,
+    )
+
+
+def request(site, endpoint, *, body=None, token=None):
+    # Direct connection: no proxy discovery, implicit redirects, retries or cookie jar.
+    origin = urlsplit(site)
+    connection = (
+        http.client.HTTPSConnection if origin.scheme == "https" else http.client.HTTPConnection
+    )
+    client = connection(origin.hostname, origin.port, timeout=10)
+    headers = {"Accept": "application/json"}
+    if token:
+        headers["Authorization"] = f"Token {token}"
+    if body is not None:
+        headers["Content-Type"] = "application/json"
+    try:
+        client.request("POST" if body is not None else "GET", "/api/v1/" + endpoint, body, headers)
+        response = client.getresponse()
+        if 300 <= response.status < 400:
+            raise ClientError("拒绝重定向，请核对指定站点。")
+        if not 200 <= response.status < 300:
+            reason = {
+                400: "检查输入字段、来源和依据。",
+                401: "检查该站的贡献账号令牌。",
+                403: "当前账号无权操作。",
+                404: "未找到可访问的对象、回执或接口。",
+                409: "存在冲突，请查当前修订和原回执，重新核对差异。",
+            }.get(response.status, "站点请求失败。")
+            raise ClientError(f"HTTP {response.status}，{reason}")
+        raw = response.read(MAX_RESPONSE + 1)
+        if len(raw) > MAX_RESPONSE or response.headers.get_content_type() != "application/json":
+            raise ClientError("响应过大或不是 JSON。")
+        data = json.loads(raw.decode("utf-8"))
+        if not isinstance(data, dict) or (token and token in serialize(data)):
+            raise ClientError("响应异常，已阻止显示。")
+        if (endpoint == "search" or endpoint.startswith("software/")) and not isinstance(
+            data.get("results"), list
+        ):
+            raise ClientError("查询响应缺少结果列表，请核对站点接口。")
+        if endpoint.startswith("relations/") and not isinstance(data.get("versions"), list):
+            raise ClientError("响应缺少关系版本列表。")
+        return data
+    except (OSError, http.client.HTTPException, ValueError, RecursionError) as exc:
+        raise ClientError("站点不可达、超时或返回无效数据。") from exc
+    finally:
+        client.close()
+
+
+def positive(value):
+    return type(value) is int and 0 < value < 2**63
+
+
+def valid_uuid(value):
+    if not isinstance(value, str):
+        return False
+    try:
+        UUID(value)
+    except ValueError:
+        return False
+    return True
+
+
+def valid_text(value, limit=None):
+    return (
+        isinstance(value, str)
+        and bool(value.strip())
+        and (limit is None or len(value) <= limit)
+        and not re.search(r"[\x00\ud800-\udfff]", value)
+    )
+
+
+def public_url(value):
+    if not valid_text(value, 1000) or re.search(r"[\s\\\x00-\x1f\x7f-\x9f]", value):
+        return False
+    try:
+        parts = urlsplit(value)
+        host = (parts.hostname or "").rstrip(".")
+        if (
+            not host
+            or parts.scheme not in ("https", "http")
+            or parts.username is not None
+            or parts.port == 0
+        ):
+            return False
+    except ValueError:
+        return False
+    for params in (parts.query, parts.fragment.replace("?", "&")):
+        for key, _ in parse_qsl(params.replace(";", "&")):
+            if key.strip().lower().replace("-", "_") in SENSITIVE_KEYS:
+                return False
+    try:
+        return ip_address(host).is_global
+    except ValueError:
+        return "." in host and not host.endswith((".local", ".localhost", ".internal"))
+
+
+def validate_source(item, prefix, *, core):
+    if core:
+        version = item.get("type_version")
+        if item.get("type_key") != "core.source" or type(version) is not int or version != 1:
+            raise ClientError(f"{prefix}请使用 core.source 与整数类型版本 1。")
+        if "entity" in item and not (
+            isinstance(item["entity"], str)
+            and re.fullmatch(r"[a-zA-Z0-9_-]{1,100}", item["entity"])
+        ):
+            raise ClientError(f"{prefix}的 entity 应填写站内对象标识，无关联时省略。")
+    elif item.get("source_type") not in SOURCE_TYPES:
+        raise ClientError(f"{prefix}的 source_type 无效。")
+    url = item.get("url", "")
+    if item.get("source_type") == "experience":
+        if url != "":
+            raise ClientError(f"{prefix}为站内原创，请去掉链接或改为外部反馈。")
+    elif not public_url(url):
+        raise ClientError(f"{prefix}需要无凭据的公开 HTTP(S) 出处。")
+    if item.get("published_at") is not None:
+        try:
+            if date.fromisoformat(item["published_at"]).isoformat() != item["published_at"]:
+                raise ValueError
+        except (TypeError, ValueError) as exc:
+            raise ClientError(f"{prefix}的 published_at 请用 YYYY-MM-DD。") from exc
+    tags = item.get("tags", [])
+    if not isinstance(tags, list) or len(tags) > 20 or not all(valid_text(tag, 40) for tag in tags):
+        raise ClientError(f"{prefix}的 tags 需为至多 20 个短标签。")
+
+
+def validate_claim(item, prefix):
+    if not valid_text(item.get("condition"), 80) or not valid_text(item.get("path", "default"), 80):
+        raise ClientError(f"{prefix}需给出条件和有效用法，condition 和 path 各限 80 字。")
+    if item.get("verdict") not in ("yes", "no", "unknown"):
+        raise ClientError(f"{prefix}的 verdict 应为 yes、no 或 unknown。")
+    ids = item.get("evidence")
+    if (
+        not isinstance(ids, list)
+        or not 1 <= len(ids) <= 20
+        or not all(map(positive, ids))
+        or len(set(ids)) != len(ids)
+    ):
+        raise ClientError(f"{prefix}需要有效依据。先核验原文，再列出互不重复的正式 revision_id。")
+
+
+def public_item(item, number):
+    """Rebuild typed fields locally. Extra fields are never silently submitted."""
+    prefix = f"第 {number} 项"
+    if not isinstance(item, dict) or item.get("kind") not in ("source", "claim"):
+        raise ClientError(f"{prefix}需指定 kind 为 source 或 claim。")
+    core = item["kind"] == "source" and "type_key" in item
+    fields = COMMON + (CORE_SOURCE if core else EXTRA[item["kind"]])
+    if item.keys() - set(fields):
+        raise ClientError(f"{prefix}含非公开或不支持的字段，请分离私人资料。")
+    if not core and not valid_text(item.get("software"), 100):
+        raise ClientError(f"{prefix}的 software 缺失或格式不符。")
+    for key, limit in (("title", 180), ("text", 10000), ("version", 80)):
+        if key == "version" and item.get(key, "") == "":
+            continue
+        if not valid_text(item.get(key), limit):
+            raise ClientError(f"{prefix}的 {key} 缺失或格式不符。")
+    if re.search(r"[\x00-\x1f\x7f-\x9f]", item.get("version", "")):
+        raise ClientError(f"{prefix}的 version 含控制字符。")
+    if ("object_id" in item or "base" in item) and not (
+        valid_uuid(item.get("object_id")) and positive(item.get("base"))
+    ):
+        raise ClientError(f"{prefix}修改需同时给出对象 UUID 和正式修订号 base。")
+    if item["kind"] == "source":
+        validate_source(item, prefix, core=core)
+    else:
+        validate_claim(item, prefix)
+    return {key: item[key] for key in fields if key in item}
+
+
+def read_draft(path):
+    try:
+        data = json.loads(path.read_text(encoding="utf-8-sig"))
+    except (OSError, ValueError, RecursionError) as exc:
+        raise ClientError("无法读取本地草稿，请检查路径与 UTF-8 JSON 格式。") from exc
+    if not isinstance(data, dict) or data.keys() != {"items"}:
+        raise ClientError("草稿顶层只允许 items。")
+    if not isinstance(data["items"], list) or not 1 <= len(data["items"]) <= MAX_ITEMS:
+        raise ClientError(f"items 需为 1 至 {MAX_ITEMS} 项的数组。")
+    return [public_item(item, i) for i, item in enumerate(data["items"], 1)]
+
+
+def read_token(site):
+    with warnings.catch_warnings():
+        warnings.simplefilter("error", getpass.GetPassWarning)
+        try:
+            token = getpass.getpass(f"{site} 贡献账号令牌（隐藏输入）：")
+        except (getpass.GetPassWarning, OSError) as exc:
+            raise ClientError("无法保证隐藏输入，已停止。请使用网站。") from exc
+    if not re.fullmatch(r"[A-Za-z0-9._-]{1,128}", token):
+        raise ClientError("令牌为空或格式无效。")
+    return token
+
+
+def valid_receipt_item(row):
+    return (
+        isinstance(row, dict)
+        and valid_uuid(row.get("object_id"))
+        and positive(row.get("revision_id"))
+        and positive(row.get("number"))
+        and isinstance(row.get("reused"), bool)
+        and row.get("status") in RECEIPT_STATUSES
+        and (row["status"] != "reused" or row["reused"])
+    )
+
+
+def check_receipt(data, request_id, count=None):
+    items = data.get("items") if isinstance(data, dict) else None
+    if (
+        not isinstance(items, list)
+        or not 1 <= len(items) <= MAX_ITEMS
+        or not valid_uuid(request_id)
+        or data.get("request_id") != request_id
+        or (count is not None and len(items) != count)
+        or not all(map(valid_receipt_item, items))
+    ):
+        raise ClientError("回执与请求不符或不完整。")
+    print(serialize(data))
+
+
+def request_receipt(site, request_id, *, body=None, count=None):
+    token = read_token(site)
+    endpoint = "contributions" if body is not None else "contributions/" + request_id
+    try:
+        data = request(site, endpoint, body=body, token=token)
+        check_receipt(data, request_id, count)
+    except (ClientError, KeyboardInterrupt) as exc:
+        print(f"未取得有效回执。请先用 receipt {request_id} 查询，不会自动重传。", file=sys.stderr)
+        if isinstance(exc, KeyboardInterrupt):
+            raise ClientError("请求中断，状态未知。") from exc
+        raise
+
+
+def contribute(args):
+    items = read_draft(args.file)
+    if args.site:
+        print(f"目标站点 {args.site}。账号由该站贡献令牌决定。请仅选择可公开发布的内容。")
+    else:
+        print("离线预览，未指定站点。")
+    print("原始资料需审核，分析可署名发布。新增项可能已有记录，最终以回执为准。")
+    selected = []
+    for i, item in enumerate(items, 1):
+        action = f"修改第 {item['base']} 版" if "base" in item else "新增"
+        print(f"\n第 {i} 项 · {action}\n{serialize(item)}")
+        if item["kind"] == "claim":
+            print("请核对上述依据均为同一软件已核验的现行原文。未发布或本批新增原文不能充当依据。")
+        if args.action == "submit":
+            choice = input("公开这一项？[y 选择 / 回车跳过 / q 取消全部] ").strip().lower()
+            if choice == "q":
+                print("已取消，没有提交。")
+                return
+            if choice == "y":
+                selected.append(item)
+    if args.action == "preview" or not selected:
+        print("仅在本地查看，没有提交。")
+        return
+    request_id = str(args.request_id or uuid4())
+    body = serialize({"request_id": request_id, "items": selected}).encode("utf-8")
+    print(f"\n将向 {args.site}/api/v1/contributions 公开以下 {len(selected)} 项")
+    print(body.decode("utf-8"))
+    print(f"请保留请求编号 {request_id}。如需修改，请取消后重新预览。")
+    if input("确认用该站贡献账号分享以上内容，请输入 SEND，其他输入取消：") != "SEND":
+        print("已取消，没有提交。")
+        return
+    request_receipt(args.site, request_id, body=body, count=len(selected))
+
+
+def parse_args(argv):
+    parser = argparse.ArgumentParser(description="ProjectWiki 公开查询、本地预览与交互贡献")
+    parser.add_argument(
+        "--site", type=site_origin, help="站点根地址，远端仅限 HTTPS。离线 preview 可省略"
+    )
+    commands = parser.add_subparsers(dest="action", required=True)
+    search = commands.add_parser("search", help="匿名查询，只输入公开条件")
+    search.add_argument("q", nargs="?", default="")
+    for key in ("must", "prefer", "candidate"):
+        search.add_argument("--" + key, action="append", default=[])
+    search.add_argument("--preset", choices=("user", "developer"), default="user")
+    search.add_argument("--page", type=int, default=1)
+    results = commands.add_parser("results", help="查看软件的共享分组、统计与修订来源")
+    results.add_argument("slug", help="软件标识")
+    relation = commands.add_parser("relation", help="按 UUID 查阅关系历史")
+    relation.add_argument("id", type=UUID)
+    obj = commands.add_parser("object", help="匿名取回对象或指定修订")
+    obj.add_argument("id", type=UUID)
+    obj.add_argument("--revision", type=int)
+    for reader in (search, obj):
+        reader.add_argument("--basic", action="store_true", help="只取基础词条，不使用增强检索")
+    for command, help_text in (("preview", "只做本地预览"), ("submit", "本地逐项选择，确认后提交")):
+        draft = commands.add_parser(command, help=help_text)
+        draft.add_argument("file", type=Path)
+        if command == "submit":
+            draft.add_argument("--request-id", type=UUID, help="查回执后手动重发相同请求时指定")
+    receipt = commands.add_parser("receipt", help="用本人令牌查回执")
+    receipt.add_argument("request_id", type=UUID)
+    args = parser.parse_args(argv)
+    if args.action != "preview" and not args.site:
+        parser.error("联网操作须用 --site 明确指定目标站点。")
+    if args.action == "search" and not 1 <= args.page <= 100000:
+        parser.error("页码须在 1 至 100000 之间。")
+    if args.action == "results" and not re.fullmatch(r"[A-Za-z0-9_-]{1,100}", args.slug):
+        parser.error("仅接受软件标识。")
+    if args.action == "object" and args.revision is not None and not positive(args.revision):
+        parser.error("修订号必须为正整数。")
+    return args
+
+
+def main(argv=None):
+    args = parse_args(argv)
+    try:
+        if args.action in ("submit", "receipt") and not all(
+            stream.isatty() for stream in (sys.stdin, sys.stdout, sys.stderr)
+        ):
+            raise ClientError(
+                "需要用户直接操作交互终端。可用 preview 离线核对，或前往网站手动操作。"
+            )
+        if args.action == "search":
+            query = {
+                "q": args.q,
+                "must": args.must,
+                "prefer": args.prefer,
+                "preset": args.preset,
+                "candidates": args.candidate,
+                "page": args.page,
+            }
+            if args.basic:
+                query["mode"] = "basic"
+            print(serialize(request(args.site, "search", body=serialize(query).encode("utf-8"))))
+        elif args.action == "results":
+            print(serialize(request(args.site, f"software/{args.slug}/results")))
+        elif args.action == "relation":
+            print(serialize(request(args.site, f"relations/{args.id}")))
+        elif args.action == "object":
+            endpoint = f"objects/{args.id}"
+            if args.revision:
+                endpoint += f"?revision={args.revision}"
+            if args.basic:
+                endpoint += ("&" if args.revision else "?") + "mode=basic"
+            print(serialize(request(args.site, endpoint)))
+        elif args.action == "receipt":
+            request_receipt(args.site, str(args.request_id))
+        else:
+            contribute(args)
+        return 0
+    except ClientError as exc:
+        print(str(exc), file=sys.stderr)
+    except (KeyboardInterrupt, EOFError):
+        print("操作已中止。", file=sys.stderr)
+    except (ValueError, RecursionError):
+        print("输入或响应无法安全显示。", file=sys.stderr)
+    return 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

@@ -1,0 +1,59 @@
+{% load static %}<!doctype html>
+<html lang="zh-Hans" data-theme="{{ prefs.theme }}">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}探索软件{% endblock %} · ProjectWiki</title>
+  <link rel="icon" href="{% static 'wiki/logo.svg' %}">
+  <link id="theme" rel="stylesheet" href="{% static theme_css %}">
+  <link rel="stylesheet" href="{% static 'wiki/site.css' %}">
+  <link rel="stylesheet" href="{% static 'wiki/preferences.css' %}">
+  {% block styles %}{% endblock %}
+  <script src="{% static 'wiki/preferences.js' %}" defer></script>
+  <script src="{% static 'wiki/site.js' %}" defer></script>
+</head>
+<body class="rail-open">
+{% include 'wiki/icons.html' %}
+<a class="skip" href="#main">跳到主要内容</a>
+<aside class="rail" id="navigation">
+  <a class="brand" href="/"><img src="{% static 'wiki/logo.svg' %}" width="32" height="32" alt="">ProjectWiki</a>
+  <button class="icon close-nav" type="button" aria-label="关闭导航"><svg><use href="#i-cross"/></svg></button>
+  <nav aria-label="主导航">
+    <h2>工作区</h2>
+    {% if plugins.discovery %}
+    <a {% if nav == 'explore' %}aria-current="page"{% endif %} href="/"><svg><use href="#i-explore"/></svg>探索软件</a>
+    <a data-compare href="/?{% if selected %}{{ request.GET.urlencode }}{% else %}compare_mode=1{% endif %}"><svg><use href="#i-columns"/></svg>软件对比<span id="chosen">{{ selected|length }}</span></a>
+    {% endif %}
+    <a href="{% url 'mine' %}" {% if nav == 'mine' %}aria-current="page"{% endif %}><svg><use href="#i-edit"/></svg>我的贡献</a>
+    {% if perms.wiki.review_source %}<a href="{% url 'queue' %}" {% if nav == 'queue' %}aria-current="page"{% endif %}><svg><use href="#i-file"/></svg>资料审核</a>{% endif %}
+    <a href="{% url 'entries' %}" {% if mode == 'basic' or request.GET.mode == 'basic' %}aria-current="page"{% endif %}><svg><use href="#book"/></svg>基础词条</a>
+    <h2>扩展与偏好</h2>
+    <a href="{% url 'plugins' %}" {% if nav == 'plugins' %}aria-current="page"{% endif %}><svg><use href="#i-puzzle"/></svg>插件管理</a>
+    <button type="button" data-open="appearance"><svg><use href="#i-appearance"/></svg>界面外观</button>
+  </nav>
+  <div class="rail-bottom">
+    <button type="button" data-open="help"><svg><use href="#i-support"/></svg>使用指南</button>
+    <div class="build"><svg><use href="#i-database"/></svg>ProjectWiki <span>v0.5</span></div>
+  </div>
+</aside>
+<div class="scrim" hidden></div>
+<div class="shell">
+  <header class="mast">
+    <button class="icon toggle-nav" aria-label="切换导航" aria-controls="navigation" aria-expanded="true"><svg><use href="#i-panels"/></svg></button>
+    <div class="trail"><span>工作区</span><svg><use href="#i-right"/></svg>
+      {% if nav == 'plugins' %}插件管理{% elif nav == "mine" %}我的贡献{% elif nav == "queue" %}资料审核{% elif request.resolver_match.url_name == 'login' %}账号登录{% elif mode == 'basic' or request.GET.mode == 'basic' or not plugins.discovery %}基础词条{% elif software %}{{ software.name }}{% else %}探索软件{% endif %}
+    </div>
+    <div class="actions account-bar">
+      <a class="mobile-plugin" href="{% url 'plugins' %}"><svg><use href="#i-puzzle"/></svg>插件管理</a>
+      {% if demo %}<span class="demo"><i></i>本地演示</span>{% endif %}
+      {% if user.is_authenticated %}<span class="account">{{ user }}</span>
+        <form method="post" action="{% url 'logout' %}">{% csrf_token %}<button class="outline small">退出</button></form>
+      {% else %}<a class="outline small" href="{% url 'login' %}?next={{ request.get_full_path|urlencode }}"><svg><use href="#i-user"/></svg>登录</a>{% endif %}
+    </div>
+  </header>
+  <main id="main">
+    {% for message in messages %}<p class="notice {{ message.tags }}" role="status">{{ message }}</p>{% endfor %}
+    {% block main %}{% endblock %}
+  </main>
+</div>
+{% include 'wiki/preferences.html' %}
+</body></html>

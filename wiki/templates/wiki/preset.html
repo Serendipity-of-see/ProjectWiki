@@ -1,0 +1,3 @@
+<label><input type="radio" name="preset" value="user" {% if preset != "developer" %}checked{% endif %}><span><svg><use href="#box"/></svg>找软件</span></label>
+<label><input type="radio" name="preset" value="developer" {% if preset == "developer" %}checked{% endif %}><span><svg><use href="#code"/></svg>开发参考</span></label>
+{% if plugins.workspace %}<noscript><button>切换</button></noscript>{% else %}<button>切换</button>{% endif %}

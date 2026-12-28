@@ -1,0 +1,113 @@
+# ProjectWiki v0.5 开发说明
+
+[启动与演示](../README.md) · [客户端操作](../skills/projectwiki/references/client.md) · [导入样例](../wiki/samples.py) · [S31 和 S30](../skills/projectwiki/references/backup.json)
+
+## 从没有插件的站点启动
+
+[结果持久化与修订依赖](../37-加工结果与修订依赖.md) · [算法接口与替换示例](../36-发现算法拆分与复用.md) · [通用类型登记、升级与回退](../35-通用词条与独立审核.md) · [设计边界和后续拆分](../34-无插件基线与默认插件边界.md) · [插件管理](http://127.0.0.1:8001/plugins/)
+
+以下 PowerShell 命令在单独的本机端口复用同一个演示库，不改数据库结构或用户级配置。先按 README 初始化。
+
+```powershell
+$previousPlugins = $env:PROJECTWIKI_PLUGINS
+try {
+    $env:PROJECTWIKI_PLUGINS = "none"
+    uv run python manage.py runserver 127.0.0.1:8003
+} finally {
+    $env:PROJECTWIKI_PLUGINS = $previousPlugins
+}
+```
+
+- 默认清单为 `discovery,grouping,workspace`。部署者用 `PROJECTWIKI_PLUGINS` 选择子集。空清单不加载这三个提供者。未配置时使用全部预装插件。
+- [runtime](../wiki/runtime.py) 先取站点清单和已签名的浏览器选择，再按依赖顺序加载模块。按请求调用，记录失败，缺少发现能力时跳过分组。访客只可提交可选标识。浏览器 Cookie 按主机共享，切换端口不能隔离个人偏好。独立演示请使用不同浏览器配置文件。
+- [basic](../wiki/basic.py) 读取基本记录，不依赖选型、分组或工作区模块。无插件仍可从 `/entries/` 阅读、在 `/entries/new/` 投稿、在 `/review/` 核验，`/entries/export/?q=Joplin` 导出当前匹配项。导出分批读库，最终 JSON 仍在内存中组成，首版面向小型词条库。
+- 三种可替换的模块分别通过 `PROJECTWIKI_DISCOVERY_PROVIDER`、`PROJECTWIKI_GROUPING_PROVIDER` 和 `PROJECTWIKI_WORKSPACE_PROVIDER` 指向已安装的受信任 Python 模块。每个模块声明 `PLUGIN_API = 1`。默认提供者的接口见下表。重启进程后生效，无远程动态安装。
+- 发现接口 `explore`、`compare`、`search` 的返回值在 [contracts](../wiki/contracts.py) 检查。分组接口 `groups` 要覆盖所有输入成员。展示接口 `presentation` 由 [context](../wiki/context.py) 校验页面壳与结果模板。此处防护覆盖加载、同步调用和关键输出结构，无法隔离恶意代码或所有嵌套模板的异常。测试示例见 [test_runtime](../wiki/test_runtime.py) 和 [test_fallback](../wiki/test_fallback.py)。
+- [工作区](../wiki/workspace.py) 提供主题 CSS、整体框架和结果模板。[偏好注册表](../wiki/preferences.py) 可增加配色、布局及内置分组算法。用户选择保存在此浏览器，与启停能力分开。停用再恢复插件时沿用已有的外观选择。
+
+## 单独替换发现算法
+
+打开「插件管理 → 发现算法」可切换五个独立选项。正常使用无需设置。站点可用 `PROJECTWIKI_RETRIEVAL_METHOD=names` 更改默认检索，或用 `PROJECTWIKI_RETRIEVAL_PROVIDER` 指向自己的函数。只加载配置中登记的实现。接口、选择优先级、失效状态和重放示例见[第 36 篇](../36-发现算法拆分与复用.md)。
+
+## 模块与写入边界
+
+| 代码 | 职责 | 扩展时保留的约束 |
+|---|---|---|
+| [models](../wiki/models.py) | 实体带类型和版本，软件通过代理访问实体。词条有 UUID 和可选关联对象，另存修订、审核记录、关系和提交回执 | 区分词条、词条内版本号和全库的修订主键。软件版本与站内版号互相独立 |
+| [catalog](../wiki/catalog.py) | 组织候选、分区、分页、对比和关系 | 网页和 Agent 共用该预装插件。搜索词用于发现，硬条件决定分区，偏好参与排序。不同用法不能拼接 |
+| [entry_types](../wiki/entry_types.py) / [software_types](../wiki/software_types.py) | 版本化原始资料字段登记与旧软件格式适配 | 缺失校验器时不得新写专属字段。普通字段更正保留原有属性 |
+| [discovery](../wiki/discovery/pipeline.py) | 给五项算法提供同批公开修订，按请求复用结果并验证输出 | 只向函数传递[只读数据](../wiki/discovery/types.py)。原文、引用和审核均由平台管理 |
+| [core_views](../wiki/core_views.py) / [core_forms](../wiki/core_forms.py) | 普通资料、纠错、核验和本人回执 | 不依赖软件详情、分类或条件模型。审核页显示新旧差异，服务层复查权限、版本和字段 |
+| [inputs](../wiki/inputs.py) / [workflow](../wiki/workflow.py) | 白名单校验、来源身份、提交去重、审核、修订与撤回 | 业务写入使用短事务和基准版检查。客户端不能直接更新正式内容。管理员只核验原始资料 |
+| [views](../wiki/views.py) / [api](../wiki/api.py) / [presentation](../wiki/presentation.py) | 表单与网页会话、JSON 客户端、公开修订和标签 | 每个入口都检查可见性。网站使用会话与 CSRF，贡献接口使用单独的普通账号令牌 |
+| [grouping](../wiki/grouping.py) | 将已获准展示的反馈按来源或功能排列 | 算法只能返回成员分组。身份、正文、审核、统计和条件判断由词条库和软件发现提供 |
+| [独立 Skill](../skills/projectwiki/SKILL.md) | 由宿主查找现成方案、追踪使用与放弃的证据、回答后自愿贡献 | 站点连接可选，取不到站内数据时说明范围。令牌与最终确认由用户在终端提供 |
+
+**选型规则。** 同一用法下按必须项寻找共同版本。优先使用分析给出的适用版本，缺省时仅从一致的来源版本推断。来源版本冲突又缺乏明确适用范围时保留缺口。版本是文本标识，首版没有推理版本区间、分叉继承或操作系统兼容性。无版本信息的分析未限定版本，引用时仍要核对实际场景。无硬条件时仅列候选。
+
+**共享原始资料。** 对外链保留评论锚点和有意义的路径，按规范化后的来源去重。相同来源有更改时，使用原词条的 `object_id` 与当前 `base` 提议新修订。相同待审内容共享一次核验。不同来源的相同文本分别保留。站内原创体验分开保存。接受修订前，访客仍看到旧版。接受后，依赖旧修订的判断退出推荐。保留旧版时仍可打开历史并提示复查。撤回会清除该词条各版正文并停止展示依赖它的分析，不等同于清除外部备份。
+
+**加工结果。** 个人观点可发布，独立署名，不自动成为站点推荐。维护者新建的站点分析需引用同一软件已公开的原始修订。更正分析不触发原始核验，原始反馈数也不随引用次数增加。后台可登记普通对象、软件、别名、用法、条件及账号等基础信息。若需维护目录，可另运行 `uv run python manage.py createsuperuser`，用新账号访问 `/admin/`。在开发者视角可查阅和修订已有软件关系。依据变更后先退出推荐，维护者可在原软件下重新核对。
+
+**共享结果。** [发布与局部失效](../wiki/artifacts.py)和[依赖读取](../wiki/artifact_graph.py)管理精确版本。维护者在软件反馈区的「共享加工结果」页主动保存分组和统计。浏览器更改排序或算法选项不会写入结果。开发者可查看[分组适配器](../wiki/feedback_artifacts.py)和[关系修订](../wiki/relation_versions.py)。
+
+## Agent 接口
+
+请求和响应均为 JSON，路径末尾无斜杠。写操作和本人回执使用请求头 `Authorization: Token <个人令牌>`。不要把真实令牌写进代码、URL 或聊天记录。
+
+| 动作 | 数据与结果 |
+|---|---|
+| `POST /api/v1/search` | 可传 `q`、`must`、`prefer`、`candidates`、`preset` 和 `page`。每页至多 12 款。读 `results` 下的 `reason`、`checks`、`claims`、`alternatives` 和 `new_sources`。顶层 `unrecognized` 列出未知和有歧义的条件，开发者另有 `relations`。留意 `methods`、`warnings` 和 `method_notes`。未统计时数量为 `null` |
+| `GET /api/v1/objects/{uuid}?revision=1` | 不传版号则取当前版。链接使用词条 UUID 和词条内的 `number`。不可公开或不存在时返回 404 |
+| `GET /api/v1/software/{slug}/results` | 公开的结果及版本历史。按 `id` 和 `parents` 追踪依赖，原文在 `inputs` 中，只有 `state=active` 的版本可按其适用范围复用 |
+| `GET /api/v1/relations/{uuid}` | 返回 `versions`。仅 `effective=true` 可作为当前关系，读取 `evidence` 对照依据修订 |
+| `POST /api/v1/contributions` | 客户端只发送本次请求的 UUID `request_id` 和选中的 `items`，每批 1 至 20 项。分析的 `evidence` 填精确的全库 `revision_id`。批内不接受尚未核验的新材料作为依据 |
+| `GET /api/v1/contributions/{request_id}` | 查本人各项的状态和是否沿用。网络中断先查回执。同账号、同请求号且内容相同可安全重试。内容改变或基准过期会产生冲突，需要重新核对 |
+
+基础读取可以在 `POST /api/v1/search` 传 `{"q":"Joplin","mode":"basic"}`，或在词条 URL 加 `?mode=basic`。未启用软件发现时自动返回基础结果。若响应含 `mode=basic`，`unapplied` 表示未执行的条件或候选限制，不能把这些记录当成满足条件的软件。停用软件发现后仍能提交 `core.source`、查询回执、纠错和核验。软件专属投稿和软件分析暂停。详见[协议示例](../35-通用词条与独立审核.md)。
+
+完整的 HTTP 交接示例见 [客户端联调测试](../checks/test_skill_http.py)。匿名查询无需登录。网页审核接口只接受具备相应权限的会话。网站逐项投稿，网页不会直接读取本地草稿。
+
+## 替换反馈分组
+
+在另一个 PowerShell 终端临时使用第二个端口。下面的设置仅作用于当前进程及其子进程，退出服务器后恢复原值。
+
+```powershell
+$previousGrouper = $env:PROJECTWIKI_GROUPER
+try {
+    $env:PROJECTWIKI_GROUPER = "wiki.grouping.by_feature"
+    uv run python manage.py runserver 127.0.0.1:8002
+} finally {
+    $env:PROJECTWIKI_GROUPER = $previousGrouper
+}
+```
+
+比较 [按来源](http://127.0.0.1:8001/software/joplin-backup/) 和 [按功能](http://127.0.0.1:8002/software/joplin-backup/) 的反馈区。按功能时一条反馈可以出现在多个分组，计数按原始身份去重。进入同一条反馈时，地址和修订应一致。
+
+新实现是受信任的 Python 可调用对象，声明属性 `api_version = 1`。共享结果还要求 `producer_id` 和 `algorithm_version`，算法或影响结果的配置变更时须更新版本。参数为不可变的 `Feedback` 元组，每项提供 `id`、`number`、来源域名 `source` 和 `tags`。返回字典，以组名为键，以词条 ID 列表为值。同组重复成员会去重，遗漏成员归到未分组。禁用或加载失败、版本不符、成员越界会退回基础列表。插件与站点同进程，部署者只能配置可信代码。
+
+## 复查方式
+
+```powershell
+uv run python manage.py check
+uv run python manage.py makemigrations --check --dry-run
+uv run ruff check .
+uv run ruff format --check .
+uv run python manage.py test wiki checks.test_skill_http --noinput
+uv run python -B -S -m unittest discover -s skills/projectwiki/tests
+node --check wiki/static/wiki/site.js
+```
+
+网站、迁移与 HTTP 联调 180 项，客户端 17 项。浏览器另有 1 项完整流程，覆盖共享分组、人工另存、撤销、关系历史、更换算法、软件分析和无插件投稿、核验与纠错，需本机 Chrome。使用 [Django 临时测试数据库](https://docs.djangoproject.com/en/5.2/topics/testing/tools/#liveservertestcase)，不会给开发站增加投稿。浏览器以预建会话切换角色，窄屏流程另测表单登录。窄屏是模拟视口，无真实移动设备验证。
+
+```powershell
+uv run --with playwright python manage.py test checks.browser --noinput
+```
+
+若需要重新录制，先运行 `uv run --with playwright playwright install ffmpeg`。在本次命令的环境中设置 `RECORD_PROJECTWIKI=1` 后再跑浏览器测试，录屏和截图输出到 `.local/capture/`。对外提供前检查媒体内容。当前录屏只展示临时库的演示资料和随机会话，不含密码输入。
+
+## 运行限制
+
+- 默认仅供本机演示，保留 Django 调试模式。不要分享数据库、日志、`.venv`、`.local` 或真实凭据。示例来源来自此前整理的公开链接与摘要，演示审核不证明第三方软件实测表现。
+- 正式模式需设 `PROJECTWIKI_DEMO=0`、独立的 `PROJECTWIKI_SECRET` 和空格分隔的 `PROJECTWIKI_HOSTS`，使用另一份 `projectwiki.sqlite3`。正式模式启用 HTTPS 跳转和安全 Cookie。公网部署另需配置静态资源、域名和 HTTPS、权限分配、滥用防护、备份和密钥轮换，参见 [Django 部署检查表](https://docs.djangoproject.com/en/5.2/howto/deployment/checklist/)。
+- SQLite 和内存中对小型目录的条件计算适合当前演示规模。若同时写入频繁或目录变大，应先测查询成本和锁等待。现有测试不证明高并发承载量、真实用户采纳或节省的工时。

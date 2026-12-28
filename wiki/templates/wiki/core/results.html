@@ -1,0 +1,7 @@
+{% for item in items %}
+<article><h2><a href="{% url 'detail' item.slug %}?{{ request.GET.urlencode }}">{{ item.name }}</a></h2>
+{% if methods %}<p>{{ item.category|default:"未分类" }} · {% if item.counts.sources is None %}资料和反馈未统计{% else %}{{ item.counts.sources }} 条资料 · {{ item.counts.feedback }} 条反馈{% endif %}</p>{% endif %}
+<p>{{ item.summary }}</p><p>{{ item.reason }}</p>
+{% if item.checks %}{% include 'wiki/checks.html' with checks=item.checks %}{% endif %}
+<label><input name="compare" type="checkbox" value="{{ item.slug }}" {% if item.slug in selected %}checked{% endif %}>加入对比</label></article>
+{% endfor %}

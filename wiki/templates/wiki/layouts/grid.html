@@ -1,0 +1,16 @@
+<div class="cards">
+{% for item in items %}
+<article class="panel tile" data-slug="{{ item.slug }}">
+  <div class="row">
+    <a class="identity" href="{% url 'detail' item.slug %}?{{ request.GET.urlencode }}">{% include 'wiki/badge.html' with slug=item.slug name=item.name %}<span><strong>{{ item.name }}</strong><small>{{ item.category|default:"未分类" }}</small></span></a>
+    {% include 'wiki/pick.html' %}
+  </div>
+  <p>{% if preset == 'developer' %}{{ item.path_label }}{% else %}{{ item.summary|truncatechars:98 }}{% endif %}</p>
+  {% include 'wiki/judgment.html' %}
+  <div class="stats"><span class="metric"><svg><use href="#i-file"/></svg>{% if item.counts.sources is None %}资料未统计{% else %}{{ item.counts.sources }} 条资料{% endif %}</span>
+    <span class="metric"><svg><use href="#chat"/></svg>{% if item.counts.feedback is None %}反馈未统计{% else %}{{ item.counts.feedback }} 条反馈{% endif %}</span>
+    <a href="{% url 'detail' item.slug %}?{{ request.GET.urlencode }}">详情 <svg><use href="#arrow"/></svg></a>
+  </div>
+</article>
+{% endfor %}
+</div>

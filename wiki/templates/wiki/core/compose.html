@@ -1,0 +1,35 @@
+{% extends shell_template %}
+{% block title %}{% if revision %}提交更正{% else %}提交原始资料{% endif %}{% endblock %}
+{% block main %}
+<div class="narrow">
+  {% if revision %}
+    <a href="{% url 'record' revision.entry_id %}?mode=basic">← 返回词条</a>
+  {% else %}
+    <a href="{% url 'entries' %}">← 返回基础词条</a>
+  {% endif %}
+  <section class="panel block">
+    <h1>{% if revision %}提交更正{% else %}提交原始资料{% endif %}</h1>
+    {% if revision %}
+      <p>基于修订 {{ revision.number }} · {{ revision.entry.entity.name|default:"独立词条" }} · {{ revision.entry.type_key }} v{{ revision.type_version }}</p>
+      <p>原始出处　{% if revision.url %}<a class="external" href="{{ revision.url }}" rel="noreferrer">{{ revision.url }}</a>{% else %}站内投稿{% endif %}</p>
+      {% if not schema %}<p class="notice">此处只更正公共字段。原有专属字段将原样保留。</p>{% endif %}
+    {% elif types|length > 1 %}
+      <div class="actions flow" role="navigation" aria-label="选择词条类型">
+        {% for item in types.values %}
+          {% if item.key == schema.key %}<strong aria-current="page">{{ item.label }}</strong>
+          {% else %}<a href="{% querystring type=item.key %}">{{ item.label }}</a>{% endif %}
+        {% endfor %}
+      </div>
+      <p class="muted">请先选择词条类型。切换后会重新加载表单。</p>
+    {% endif %}
+    <form method="post" class="editor">
+      {% csrf_token %}
+      {{ form.as_div }}
+      <div class="actions flow">
+        <button class="primary">提交核验</button>
+        <span class="muted">核对来源后公开，进度可在「我的贡献」查看。</span>
+      </div>
+    </form>
+  </section>
+</div>
+{% endblock %}

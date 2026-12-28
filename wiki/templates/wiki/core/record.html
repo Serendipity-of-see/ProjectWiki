@@ -1,0 +1,33 @@
+{% extends shell_template %}
+{% block title %}{{ row.title }}{% endblock %}
+{% block main %}
+<div class="basic narrow">
+  <a href="{% url 'entries' %}?q={{ request.GET.q|urlencode }}&amp;page={{ request.GET.page|default:'1'|urlencode }}">← 返回词条列表</a>
+  <article class="panel block">
+    <div class="meta">{% if row.entity_name %}{{ row.entity_name }} · {% endif %}{{ row.label }} · 修订 {{ row.number }}</div>
+    <h1>{{ row.title }}</h1>
+    {% if not row.current %}
+      <p class="notice">这是历史修订。<a href="{% url 'record' row.object_id %}{% querystring mode='basic' revision=None %}">查看当前修订</a></p>
+    {% endif %}
+    <p class="copy">{{ row.text|linebreaksbr }}</p>
+    <dl>
+      <dt>原始出处</dt>
+      <dd>{% if row.url %}<a class="external" href="{{ row.url }}" rel="noreferrer">{{ row.url }}</a>{% else %}站内投稿{% endif %}</dd>
+      <dt>适用版本</dt><dd>{{ row.version|default:"未知" }}</dd>
+      <dt>原始发布日期</dt><dd>{{ row.published_at|date:"Y-m-d"|default:"未知" }}</dd>
+      <dt>最近核验</dt><dd>{{ row.checked_at|date:"Y-m-d H:i" }}</dd>
+      {% for label,value in fields %}<dt>{{ label }}</dt><dd>{{ value }}</dd>{% endfor %}
+      <dt>词条类型</dt><dd>{{ row.type_key }} · v{{ row.type_version }}</dd>
+      <dt>词条 ID</dt><dd>{{ row.object_id }}</dd>
+    </dl>
+    {% if row.current and can_edit %}<a class="outline" href="{% url 'entry_edit' row.object_id %}">提交更正</a>{% endif %}
+  </article>
+  <section class="panel block">
+    <h2>修订历史</h2>
+    {% for rev in history %}
+      <p><a href="{% querystring mode='basic' revision=rev.number %}"{% if rev.number == row.number %} aria-current="page"{% endif %}>修订 {{ rev.number }} · {{ rev.created_at|date:"Y-m-d H:i" }} · {{ rev.title }}</a></p>
+    {% endfor %}
+  </section>
+  {% if row.current and perms.wiki.review_source %}{% include 'wiki/core/moderate.html' with revision_id=row.revision_id %}{% endif %}
+</div>
+{% endblock %}

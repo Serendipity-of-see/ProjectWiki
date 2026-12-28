@@ -1,0 +1,24 @@
+:root {
+  color-scheme: light;
+  --bg: #ffffff;
+  --surface: #ffffff;
+  --rail: #f7f8fa;
+  --soft: #f6f8fa;
+  --ink: #182236;
+  --text: #353f50;
+  --muted: #667185;
+  --line: #e6e9ef;
+  --edge: #d6dce5;
+  --accent: #3c557e;
+  --active: #e6ebf3;
+  --primary: #2d405f;
+  --on-primary: #ffffff;
+  --link: #395d8b;
+  --ok: #2c6c56;
+  --good-bg: #eef7f3;
+  --warning: #865b22;
+  --warn-bg: #fcf6e9;
+  --danger: #a14343;
+  --bad-bg: #fdf1f0;
+  --shadow: #1c2a4212;
+}

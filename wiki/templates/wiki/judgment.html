@@ -1,0 +1,4 @@
+{% if item.checks %}<div class="judgment">
+  {% if item.status != 'candidate' %}<p class="why {{ item.status }}">{{ item.reason }}</p>{% endif %}
+  {% include 'wiki/checks.html' with checks=item.checks %}
+</div>{% endif %}

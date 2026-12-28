@@ -1,0 +1,16 @@
+{% extends 'wiki/base.html' %}
+{% block title %}贡献 · {{ software.name }}{% endblock %}
+{% load static %}
+{% block main %}<script src="{% static 'wiki/compose.js' %}" defer></script>
+<div class="narrow">
+<a href="{% url 'detail' software.pk %}">← {{ software.name }}</a>
+<section class="panel block"><h1>{% if row %}修订{% else %}新增{% endif %}{% if kind == "source" %}原始资料{% else %}分析判断{% endif %}</h1>
+<p>{{ software.name }} · {{ user }}{% if row %} · 基于修订 {{ row.number }}{% endif %}</p>
+{% if kind == "claim" %}<p class="notice">只引用同一软件已核验的资料。{% if perms.wiki.edit_analysis %}新建的站点分析可用于分区。{% else %}个人观点单列展示，不会覆盖站点判断。{% endif %}</p>{% endif %}
+<form method="post" class="editor" id="compose">{% csrf_token %}
+{{ form.as_div }}
+<details id="preview" class="notice"><summary>预览将要公开的内容</summary><p>{{ request.get_host }} · {{ software.name }} · {{ user }}</p><dl></dl></details>
+<label class="check"><input type="checkbox" name="confirmed" value="yes" required>我已核对内容，确认可以公开</label>
+<div class="actions flow"><button class="primary">{% if kind == 'source' %}提交 1 条资料核验{% else %}发布 1 条分析{% endif %}</button>
+<a href="{% url 'detail' software.pk %}">取消</a></div>
+</form></section></div>{% endblock %}

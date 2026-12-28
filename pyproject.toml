@@ -1,0 +1,19 @@
+[project]
+name = "projectwiki"
+version = "0.5.0"
+description = "A collaborative, source-backed software discovery workbench"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+  "Django>=5.2.8,<5.3",
+  "djangorestframework>=3.16,<4",
+]
+
+[dependency-groups]
+dev = ["ruff>=0.11"]
+
+[tool.ruff]
+line-length = 100
+extend-exclude = ["wiki/migrations", ".local"]
+
+[tool.ruff.lint]
+select = ["E4", "E7", "E9", "F", "I", "B", "UP", "SIM"]

@@ -1,0 +1,51 @@
+{% extends 'wiki/base.html' %}
+{% block title %}资料审核{% endblock %}
+{% block main %}
+<div class="narrow">
+  <h1>资料审核 <span class="count">{{ pending.paginator.count }}</span></h1>
+  <p>请核对资料的出处、原意和归属，确认公开内容不含私人信息。</p>
+  {% for row in pending %}
+    <article class="panel block">
+      <div class="meta">
+        {{ row.author }} · {{ row.created_at|date:'Y-m-d H:i' }} · {{ row.entry.entity.name|default:"独立词条" }}
+        {% if row.author_id == user.id %} · 本人审核{% endif %}
+      </div>
+      <h2 class="copy">{{ row.title }}</h2>
+      {% if row.entry.current %}
+        <p>本次变更　{{ row.changes|join:"、"|default:"无字段变化" }}</p>
+        <div class="review">
+          <section>
+            <strong>当前修订 {{ row.entry.current.number }}</strong>
+            {% include 'wiki/change.html' with rev=row.entry.current type_key=row.entry.type_key show_title=True only %}
+          </section>
+          <section>
+            <strong>提交修订 {{ row.number }}</strong>
+            {% include 'wiki/change.html' with rev=row type_key=row.entry.type_key show_title=True only %}
+          </section>
+        </div>
+      {% else %}
+        <p class="muted">首次投稿 · 修订 {{ row.number }}</p>
+        {% include 'wiki/change.html' with rev=row type_key=row.entry.type_key only %}
+      {% endif %}
+      <form class="editor" method="post" action="{% url 'decide' row.pk %}">
+        {% csrf_token %}
+        <label>说明<input name="reason" maxlength="2000" placeholder="拒绝时必须填写原因"></label>
+        {% if not row.can_accept %}
+          <p class="notice">当前无法通过校验。请核对出处、修订和对应版本的类型校验器，也可以填写原因后拒绝。</p>
+        {% elif row.entry.current %}
+          <label><input type="checkbox" name="keep_old" value="yes" checked>保留旧版正文供回查</label>
+          <p class="muted">取消勾选并接受后，旧版正文及其专属字段将被清除。</p>
+        {% endif %}
+        <div class="actions flow">
+          <button name="action" value="accept" class="primary"{% if not row.can_accept %} disabled{% endif %}>核对无误，接受</button>
+          <button name="action" value="reject" class="outline">拒绝</button>
+        </div>
+      </form>
+    </article>
+  {% empty %}
+    <p class="panel empty">暂无待核验的原始资料。</p>
+  {% endfor %}
+  {% if pending.has_previous %}<a href="?page={{ pending.previous_page_number }}">上一页</a>{% endif %}
+  {% if pending.has_next %}<a href="?page={{ pending.next_page_number }}">下一页</a>{% endif %}
+</div>
+{% endblock %}

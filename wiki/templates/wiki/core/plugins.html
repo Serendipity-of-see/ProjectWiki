@@ -1,0 +1,61 @@
+{% extends shell_template %}
+{% block title %}插件管理{% endblock %}
+{% block main %}
+<div class="plugin-page">
+  <div class="row"><h1>插件管理</h1><a class="outline" href="/">返回首页</a></div>
+  <p class="muted">更改只影响这个浏览器。停用全部插件后，仍可搜索、导出和贡献基础词条，审核人仍可核对来源。</p>
+  <form method="post" class="plugin-form">{% csrf_token %}
+    <section class="panel block">
+      <div class="row"><h2>站点预装插件</h2><span class="muted">已启用 {{ plugins|length }} / {{ options|length }}</span></div>
+      {% for item in options %}
+      <label class="plugin-option">
+        <svg><use href="{% if item.key == 'discovery' %}#i-explore{% elif item.key == 'grouping' %}#i-package{% else %}#i-appearance{% endif %}"/></svg>
+        <span><strong>{{ item.slot.title }}</strong> <small class="chip">{{ item.state }}</small><span class="desc">{{ item.slot.description }}</span></span>
+        <input type="checkbox" name="enabled" value="{{ item.key }}" aria-label="{{ item.slot.title }}" {% if item.selected %}checked{% endif %}>
+      </label>
+      {% empty %}<p>站点未提供插件，当前只开放基础词条。</p>{% endfor %}
+      {% if options %}
+      <div class="actions flow">
+        <button class="primary" name="action" value="save">应用选择</button>
+        <button class="outline" name="action" value="disable-all">全部停用</button>
+        <button class="link" name="action" value="reset">恢复默认插件</button>
+      </div>
+      {% endif %}
+    </section>
+  </form>
+  {% if method_options %}
+    <details class="panel block method-settings">
+      <summary>发现算法</summary>
+      <p class="muted">默认跟随站点设置。你可以单独更换某项算法，比较同一批原始词条的不同结果。</p>
+      <form method="post" action="{% url 'discovery_preferences' %}">{% csrf_token %}
+        {% for item in method_options %}
+          <label class="method-option">
+            <span>{{ item.label }}</span>
+            <select name="{{ item.key }}">
+              <option value=""{% if not item.selected %} selected{% endif %}>跟随站点（{{ item.default_label }}）</option>
+              {% for key, label in item.choices %}
+                <option value="{{ key }}"{% if item.selected == key %} selected{% endif %}>{{ label }}</option>
+              {% endfor %}
+            </select>
+          </label>
+        {% endfor %}
+        <div class="actions flow">
+          <button class="primary" name="action" value="save">应用算法</button>
+          <button class="link" name="action" value="reset">恢复站点算法</button>
+        </div>
+      </form>
+    </details>
+  {% endif %}
+  {% if plugins.grouping %}
+    <section class="panel block">
+      <h2>反馈分组方式</h2><p class="muted">只改变反馈的排列方式，同一条原文被引用多次仍只收录一次。</p>
+      {% include 'wiki/group_form.html' %}
+    </section>
+  {% endif %}
+  {% if plugins.workspace %}
+    <div class="panel block row"><div><h2>工作区外观</h2><span class="muted">更换配色与结果布局</span></div>
+      <button class="outline" type="button" data-open="appearance">调整外观</button>
+    </div>
+  {% endif %}
+</div>
+{% endblock %}

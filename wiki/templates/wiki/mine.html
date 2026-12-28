@@ -1,0 +1,31 @@
+{% extends 'wiki/base.html' %}
+{% block title %}我的贡献{% endblock %}
+{% block main %}
+<div class="narrow">
+  <div class="row">
+    <h1>我的贡献</h1>
+    <a class="outline" href="{% url 'entry_new' %}">提交原始资料</a>
+  </div>
+  <p>原始资料经核验后公开。重复提交同一份资料会沿用已有记录。</p>
+  {% for batch in batches %}
+    <article class="panel block">
+      <div class="meta">{{ batch.created_at|date:'Y-m-d H:i' }} · 回执 {{ batch.request_id }}</div>
+      {% for item in batch.rows %}
+        <p class="copy">
+          <span class="chip">{{ item.label }}</span>
+          {% if item.public %}
+            <a href="{% url 'record' item.object_id %}?revision={{ item.number }}">{{ item.title }}</a>
+          {% else %}
+            {{ item.title|default:'原记录已不可见' }}
+          {% endif %}
+          · 修订 {{ item.number }}{% if item.reused %} · 沿用已有记录{% endif %}
+        </p>
+      {% endfor %}
+    </article>
+  {% empty %}
+    <p class="panel empty">还没有提交过资料。<a href="{% url 'entries' %}">查看基础词条</a></p>
+  {% endfor %}
+  {% if batches.has_previous %}<a href="?page={{ batches.previous_page_number }}">上一页</a>{% endif %}
+  {% if batches.has_next %}<a href="?page={{ batches.next_page_number }}">下一页</a>{% endif %}
+</div>
+{% endblock %}

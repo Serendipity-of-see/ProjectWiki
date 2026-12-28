@@ -1,0 +1,391 @@
+"""Run with python -B -S -m unittest discover -s skills/projectwiki/tests."""
+
+import argparse
+import importlib
+import io
+import json
+import secrets
+import sys
+import tempfile
+import threading
+import unittest
+from http.server import BaseHTTPRequestHandler, HTTPServer
+from pathlib import Path
+from unittest.mock import patch
+from uuid import uuid4
+
+ROOT = Path(__file__).resolve().parents[1]
+EXAMPLE = ROOT / "references" / "backup.json"
+CORE_SOURCE = {
+    "kind": "source",
+    "type_key": "core.source",
+    "type_version": 1,
+    "title": "馆藏目录",
+    "text": "公开索引",
+    "url": "https://example.org/library/1",
+}
+sys.path.insert(0, str(ROOT / "scripts"))
+try:
+    wiki = importlib.import_module("projectwiki")
+finally:
+    sys.path.pop(0)
+
+
+class Terminal(io.StringIO):
+    def isatty(self):
+        return True
+
+
+class LocalSite(BaseHTTPRequestHandler):
+    """A loopback-only fixture. Do not log requests, even with one-use test tokens."""
+
+    def log_message(self, *args):
+        pass
+
+    def do_GET(self):
+        body = self.rfile.read(int(self.headers.get("Content-Length", "0")))
+        auth = self.headers.get("Authorization")
+        self.server.calls.append((self.command, self.path, auth, body))
+        if self.server.mode == "disconnect":
+            return
+        if self.server.mode == "redirect":
+            self.send_response(307)
+            self.send_header("Location", f"http://localhost:{self.server.server_port}/other")
+            self.end_headers()
+            return
+        if self.server.mode == "echo":
+            response = {"error": auth}
+        elif self.path.startswith("/api/v1/contributions"):
+            request_id = json.loads(body)["request_id"] if body else self.path.rsplit("/", 1)[1]
+            response = {
+                "request_id": request_id,
+                "items": [
+                    {
+                        "object_id": str(uuid4()),
+                        "revision_id": 5,
+                        "number": 1,
+                        "status": "pending",
+                        "reused": False,
+                    }
+                ],
+            }
+            if self.server.mode == "malformed":
+                response["items"][0]["revision_id"] = True
+            elif self.server.mode == "mismatch":
+                response["request_id"] = str(uuid4())
+        else:
+            response = {"results": [], "total": 0}
+        self.send_response(200)
+        self.send_header("Content-Type", "application/json")
+        self.end_headers()
+        self.wfile.write(json.dumps(response).encode())
+
+    do_POST = do_GET
+
+
+class ClientTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.server = HTTPServer(("127.0.0.1", 0), LocalSite)
+        cls.site = f"http://127.0.0.1:{cls.server.server_port}"
+        thread = threading.Thread(target=cls.server.serve_forever, daemon=True)
+        thread.start()
+        cls.addClassCleanup(cls.server.server_close)
+        cls.addClassCleanup(thread.join)
+        cls.addClassCleanup(cls.server.shutdown)
+
+    def setUp(self):
+        self.token = secrets.token_hex(20)
+        self.calls = self.server.calls = []
+        self.server.mode = "ok"
+
+    def invoke(self, *args, answers="", tty=True, expected=0, secret_error=None):
+        stream = Terminal if tty else io.StringIO
+        out, err = stream(), stream()
+        with (
+            patch("sys.stdin", stream(answers)),
+            patch("sys.stdout", out),
+            patch("sys.stderr", err),
+            patch.object(
+                wiki.getpass, "getpass", return_value=self.token, side_effect=secret_error
+            ) as prompt,
+        ):
+            result = wiki.main(["--site", self.site, *map(str, args)])
+        output = out.getvalue() + err.getvalue()
+        self.assertNotIn(self.token, output)
+        self.assertEqual(result, expected, output)
+        self.prompted = prompt.called
+        return output
+
+    def test_queries_are_anonymous_and_preserve_conditions(self):
+        out = self.invoke(
+            "search",
+            "Backup",
+            "--must",
+            "monthly",
+            "--must",
+            "恢复图片",
+            "--prefer",
+            "bundled",
+            "--candidate",
+            "joplin-backup",
+            "--preset",
+            "developer",
+        )
+        self.assertEqual(json.loads(out)["total"], 0)
+        self.assertEqual(self.calls[0][:3], ("POST", "/api/v1/search", None))
+        self.assertEqual(
+            json.loads(self.calls[0][3]),
+            {
+                "q": "Backup",
+                "must": ["monthly", "恢复图片"],
+                "prefer": ["bundled"],
+                "candidates": ["joplin-backup"],
+                "preset": "developer",
+                "page": 1,
+            },
+        )
+        obj = uuid4()
+        self.invoke("object", obj, "--revision", 3)
+        self.assertEqual(self.calls[1], ("GET", f"/api/v1/objects/{obj}?revision=3", None, b""))
+
+    def test_basic_read_is_explicit_and_anonymous(self):
+        self.invoke("search", "Backup", "--basic")
+        self.assertEqual(json.loads(self.calls[0][3])["mode"], "basic")
+        object_id = uuid4()
+        self.invoke("object", object_id, "--basic", "--revision", 1)
+        self.assertEqual(
+            self.calls[1], ("GET", f"/api/v1/objects/{object_id}?revision=1&mode=basic", None, b"")
+        )
+
+    def test_preview_is_local_and_does_not_require_a_token(self):
+        result = self.invoke("preview", EXAMPLE, tty=False)
+        self.assertIn(self.site, result)
+        self.assertIn("S30", result)
+        self.assertIn("S31", result)
+        self.assertFalse(self.prompted or self.calls)
+
+    def test_core_source_preview_and_selected_submission(self):
+        with tempfile.TemporaryDirectory() as directory:
+            draft = Path(directory) / "sources.json"
+            items = [*wiki.read_draft(EXAMPLE), CORE_SOURCE]
+            draft.write_text(json.dumps({"items": items}), encoding="utf-8")
+            self.assertIn("馆藏目录", self.invoke("preview", draft, tty=False))
+            self.assertFalse(self.prompted or self.calls)
+            self.invoke("submit", draft, answers="\n\ny\nno\n")
+            self.assertFalse(self.prompted or self.calls)
+            output = self.invoke("submit", draft, answers="\n\ny\nSEND\n")
+            self.assertEqual(len(self.calls), 1)
+            body = self.calls[0][3]
+            self.assertIn(body.decode(), output)
+            self.assertEqual(json.loads(body)["items"], [CORE_SOURCE])
+
+    def test_core_source_has_a_distinct_allowlist(self):
+        edit = CORE_SOURCE | {
+            "entity": "public_archive-01",
+            "version": "2025",
+            "published_at": "2025-12-31",
+            "object_id": str(uuid4()),
+            "base": 2,
+        }
+        self.assertEqual(wiki.public_item(edit, 1), edit)
+        for key in ("url", "type_key", "type_version", "title", "text", "base", "object_id"):
+            with self.subTest(key=key), self.assertRaises(wiki.ClientError):
+                wiki.public_item({k: v for k, v in edit.items() if k != key}, 1)
+        for key, values in {
+            "type_key": ["archive.document", "software.source"],
+            "type_version": [True, 1.0, 2, "1"],
+            "entity": [None, 1, "a" * 101, "a/b", " "],
+            "url": ["", "https://example.org/?token=private"],
+            "kind": ["claim"],
+            "published_at": ["2024-02-30"],
+            "attributes": [{}, {"private": "secret"}],
+            "software": ["backup"],
+            "tags": [[]],
+            "source_type": ["feedback", "experience"],
+        }.items():
+            for value in values:
+                with self.subTest(key=key, value=value), self.assertRaises(wiki.ClientError):
+                    wiki.public_item(CORE_SOURCE | {key: value}, 1)
+
+    def test_only_offline_preview_can_omit_site(self):
+        with patch("sys.stdout", io.StringIO()) as out, patch("sys.stderr", io.StringIO()):
+            self.assertEqual(wiki.main(["preview", str(EXAMPLE)]), 0)
+            self.assertIn("离线预览", out.getvalue())
+            self.assertIn("S31", out.getvalue())
+            for action in (
+                ["search"],
+                ["object", str(uuid4())],
+                ["submit", str(EXAMPLE)],
+                ["receipt", str(uuid4())],
+            ):
+                with self.subTest(action=action), self.assertRaises(SystemExit):
+                    wiki.main(action)
+        self.assertFalse(self.calls)
+
+    def test_no_interactive_terminal_rejects_submit_and_receipt(self):
+        for action, arg in (("submit", EXAMPLE), ("receipt", uuid4())):
+            self.invoke(action, arg, answers="y\ny\nSEND\n", tty=False, expected=1)
+            self.assertFalse(self.prompted or self.calls)
+
+    def test_default_skip_cancel_and_declined_confirmation_never_send(self):
+        for answers in ("\n\n", "y\nq\n", "y\ny\nno\n", "y\n\nsend\n"):
+            self.invoke("submit", EXAMPLE, answers=answers)
+            self.assertFalse(self.prompted or self.calls)
+
+    def test_only_selected_item_matches_final_preview_byte_for_byte(self):
+        identifier = str(uuid4())
+        output = self.invoke("submit", EXAMPLE, "--request-id", identifier, answers="y\n\nSEND\n")
+        self.assertEqual(len(self.calls), 1)
+        method, path, auth, raw = self.calls[0]
+        self.assertEqual((method, path), ("POST", "/api/v1/contributions"))
+        self.assertEqual(auth, "Token " + self.token)
+        self.assertIn(raw.decode(), output)
+        self.assertEqual(
+            json.loads(raw), {"request_id": identifier, "items": [wiki.read_draft(EXAMPLE)[0]]}
+        )
+        self.assertNotIn("S30", raw.decode())
+        self.assertIn("pending", output)
+
+    def test_lost_response_returns_id_then_separate_receipt_lookup(self):
+        self.server.mode = "disconnect"
+        output = self.invoke("submit", EXAMPLE, answers="\ny\nSEND\n", expected=1)
+        self.assertEqual(len(self.calls), 1)
+        request_id = json.loads(self.calls[0][3])["request_id"]
+        self.assertIn(f"receipt {request_id}", output)
+        self.server.mode = "ok"
+        result = self.invoke("receipt", request_id)
+        self.assertEqual(json.loads(result)["request_id"], request_id)
+        self.assertEqual(
+            self.calls[1],
+            ("GET", f"/api/v1/contributions/{request_id}", "Token " + self.token, b""),
+        )
+
+    def test_invalid_receipt_is_not_printed_or_retried(self):
+        for mode in ("malformed", "mismatch", "ok"):
+            with self.subTest(mode=mode):
+                self.calls.clear()
+                self.server.mode = mode
+                # The fixture always returns one item, even if two were selected.
+                answers = "y\ny\nSEND\n" if mode == "ok" else "y\n\nSEND\n"
+                output = self.invoke("submit", EXAMPLE, answers=answers, expected=1)
+                self.assertEqual(len(self.calls), 1)
+                request_id = json.loads(self.calls[0][3])["request_id"]
+                self.assertIn(f"receipt {request_id}", output)
+                self.assertNotIn("pending", output)
+                if mode != "ok":
+                    lookup = self.invoke("receipt", request_id, expected=1)
+                    self.assertIn(f"receipt {request_id}", lookup)
+                    self.assertNotIn("pending", lookup)
+                    self.assertEqual([call[0] for call in self.calls], ["POST", "GET"])
+
+    def test_receipt_fields_match_workflow(self):
+        request_id = str(uuid4())
+        row = {
+            "object_id": str(uuid4()),
+            "revision_id": 42,
+            "number": 3,
+            "status": "pending",
+            "reused": False,
+        }
+        for status in ("pending", "published", "reused", "rejected", "superseded", "withdrawn"):
+            # A shared proposal can still be pending, or have changed status since submission.
+            item = row | {"status": status, "reused": True}
+            data = {"request_id": request_id, "items": [item]}
+            with self.subTest(status=status), patch("sys.stdout", io.StringIO()) as out:
+                wiki.check_receipt(data, request_id)
+                self.assertEqual(json.loads(out.getvalue()), data)
+
+        invalid = [None, {}, {"status": "pending"}]
+        for key, values in {
+            "object_id": (None, 7, {}, "bad"),
+            "revision_id": (None, True, 1.5, -1, 0, "5"),
+            "number": (None, True, 1.5, -1, 0, "5"),
+            "status": (None, "reused", [], "accepted"),
+            "reused": (None, 0, 1, "true"),
+        }.items():
+            invalid.extend(row | {key: value} for value in values)
+        for items in (None, {}, [], [row] * 21, *([row, bad] for bad in invalid)):
+            with self.subTest(items=items), self.assertRaises(wiki.ClientError):
+                wiki.check_receipt({"request_id": request_id, "items": items}, request_id)
+
+    def test_redirect_blocked_and_unsafe_response_not_printed(self):
+        self.server.mode = "redirect"
+        self.assertIn("重定向", self.invoke("receipt", uuid4(), expected=1))
+        self.assertEqual(len(self.calls), 1)
+        self.server.mode = "echo"
+        self.invoke("receipt", uuid4(), expected=1)
+
+    def test_echoing_token_prompt_aborts(self):
+        self.invoke(
+            "submit",
+            EXAMPLE,
+            answers="y\n\nSEND\n",
+            expected=1,
+            secret_error=wiki.getpass.GetPassWarning(),
+        )
+        self.assertFalse(self.calls)
+
+    def test_reject_invalid_site_before_io(self):
+        for site in (
+            "http://example.com",
+            "http://localhost.example.com:8000",
+            "https://a@b",
+            "https://a/path",
+            "http://127.0.0.1:0",
+            "https://a?foo",
+            "ftp://localhost",
+        ):
+            with self.subTest(site=site), self.assertRaises(argparse.ArgumentTypeError):
+                wiki.site_origin(site)
+        self.assertEqual(wiki.site_origin("http://localhost:8000/"), "http://127.0.0.1:8000")
+        self.assertEqual(wiki.site_origin("https://example.org"), "https://example.org")
+
+    def test_reject_unrelated_fields_invalid_identities_and_non_public_urls(self):
+        item = wiki.read_draft(EXAMPLE)[0]
+        for fields in (
+            {"history": "private"},
+            {"text": {"nested": True}},
+            {"tags": [{}]},
+            {"url": "https://user:pwd@example.com"},
+            {"url": "http://127.0.0.1"},
+            {"url": "https://example.org?token=hidden"},
+            {"url": "https://example.org?view=1;API%5FKEY=hidden"},
+            {"url": "https://example.org/#/view?Access-Token=hidden"},
+            {"url": "https://example.org/#X-Amz-Signature=hidden"},
+            {"url": "https://example.org/path\x7f"},
+            {"version": "v1\nv2"},
+            {"version": "  "},
+            {"base": True},
+            {"object_id": str(uuid4())},
+            {"published_at": "2026-13-32"},
+        ):
+            with self.subTest(fields=fields), self.assertRaises(wiki.ClientError):
+                wiki.public_item(item | fields, 1)
+        self.assertTrue(wiki.public_url("https://example.org/?view=1#key"))
+
+    def test_claim_requires_formal_distinct_revision_ids(self):
+        item = {
+            "kind": "claim",
+            "software": "joplin-backup",
+            "title": "测试分析",
+            "text": "测试",
+            "condition": "monthly",
+            "verdict": "yes",
+            "base": 1,
+            "object_id": str(uuid4()),
+        }
+        for ids in ([], ["S31"], [1, True], [2, 2], [-1], [{"revision": 2}]):
+            with self.subTest(ids=ids), self.assertRaises(wiki.ClientError):
+                wiki.public_item(item | {"evidence": ids}, 1)
+        item["evidence"] = [12, 13]
+        self.assertEqual(wiki.public_item(item, 1), item)
+        for field in ("condition", "path"):
+            boundary = item | {field: "字" * 80}
+            self.assertEqual(wiki.public_item(boundary, 1), boundary)
+            with self.subTest(field=field), self.assertRaises(wiki.ClientError):
+                wiki.public_item(item | {field: "字" * 81}, 1)
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -1,0 +1,12 @@
+{% if show_title %}<p class="copy"><strong>{{ rev.title }}</strong></p>{% endif %}
+<p class="copy">{{ rev.text|linebreaksbr }}</p>
+<dl>
+  <dt>原始出处</dt>
+  <dd>{% if rev.url %}<a class="external" rel="noreferrer" target="_blank" href="{{ rev.url }}">{{ rev.url }} ↗</a>{% else %}站内投稿{% endif %}</dd>
+  <dt>适用版本</dt><dd>{{ rev.version|default:"未知" }}</dd>
+  <dt>发布日期</dt><dd>{{ rev.published_at|date:"Y-m-d"|default:"未知" }}</dd>
+  <dt>词条类型</dt><dd>{{ type_key }} · v{{ rev.type_version }}</dd>
+  {% for key, value in rev.review_fields %}
+    <dt class="copy">{{ key }}</dt><dd>{{ value }}</dd>
+  {% endfor %}
+</dl>

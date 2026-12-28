@@ -1,0 +1,36 @@
+{% extends shell_template %}
+{% block title %}基础词条{% endblock %}
+{% block main %}
+<div class="basic narrow">
+  <div class="row"><h1>基础词条</h1><a class="outline" href="{% url 'entry_new' %}">提交原始资料</a></div>
+  <form class="basic actions flow" method="get" role="search" action="{% url 'entries' %}">
+    <input type="search" name="q" value="{{ q }}" maxlength="240" aria-label="搜索词条"
+           placeholder="标题、正文、网址或对象名称">
+    <button class="primary" type="submit">搜索</button>
+    {% if q %}<a href="{% url 'entries' %}">清空搜索</a>{% endif %}
+    <a class="outline" href="{% url 'export_entries' %}?q={{ q|urlencode }}">导出{% if q %}搜索结果{% else %}全部词条{% endif %}（JSON）</a>
+  </form>
+  {% for row in results %}
+    <article class="note">
+      {% if row.kind == 'source' %}
+        <h2><a href="{% url 'record' row.object_id %}?mode=basic&amp;q={{ q|urlencode }}&amp;page={{ page }}">{{ row.title }}</a></h2>
+        <p>{{ row.text|truncatechars:180 }}</p>
+        <div class="meta">{% if row.entity_name %}{{ row.entity_name }} · {% endif %}{{ row.label }} · 修订 {{ row.number }}</div>
+      {% else %}
+        <h2>{{ row.title }}</h2>
+        <div class="meta">{{ row.object_id }} · <a href="{% url 'entry_new' %}?entity={{ row.object_id|urlencode }}">为此对象投稿</a></div>
+      {% endif %}
+      {% if row.url %}<a class="external" href="{{ row.url }}" rel="noreferrer">{{ row.url }}</a>{% endif %}
+    </article>
+  {% empty %}
+    <p class="empty">{% if q %}没有找到匹配的词条。{% else %}暂无公开词条。{% endif %}</p>
+  {% endfor %}
+  {% if pages > 1 %}
+    <div class="actions flow" role="navigation" aria-label="词条翻页">
+      {% if page > 1 %}<a href="?q={{ q|urlencode }}&amp;page={{ page|add:'-1' }}">上一页</a>{% endif %}
+      <span>第 {{ page }} / {{ pages }} 页</span>
+      {% if page < pages %}<a href="?q={{ q|urlencode }}&amp;page={{ page|add:'1' }}">下一页</a>{% endif %}
+    </div>
+  {% endif %}
+</div>
+{% endblock %}

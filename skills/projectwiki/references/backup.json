@@ -1,0 +1,21 @@
+{
+  "items": [
+    {
+      "kind": "source",
+      "software": "joplin-backup",
+      "title": "Backup 1.6.0 发行说明（S31）",
+      "text": "Backup 1.6.0 增加了保留策略设置。",
+      "version": "1.6.0",
+      "url": "https://github.com/JackGruber/joplin-plugin-backup/releases/tag/v1.6.0",
+      "source_type": "release"
+    },
+    {
+      "kind": "source",
+      "software": "joplin-backup",
+      "title": "Backup 保留策略提案（S30）",
+      "text": "按月规则从已有备份中选留每月副本，缺少备份的月份无法补齐。",
+      "url": "https://github.com/JackGruber/joplin-plugin-backup/pull/110",
+      "source_type": "proposal"
+    }
+  ]
+}
