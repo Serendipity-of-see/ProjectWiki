@@ -1,11 +1,11 @@
 """Browser-local presentation choices. Only maintainers register assets and providers."""
 
-from django.conf import settings
-from django.core import signing
 from django.http import HttpResponseRedirect, JsonResponse
 from django.urls import reverse
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_POST
+
+from . import browser_options
 
 THEMES = {
     "paper": dict(label="纸白", description="白底深字，适合日常阅读", css="wiki/themes/paper.css"),
@@ -31,24 +31,16 @@ GROUPERS = {
 OPTIONS = {"theme": THEMES, "layout": LAYOUTS, "grouping": GROUPERS}
 DEFAULTS = {"theme": "paper", "layout": "list", "grouping": "default"}
 COOKIE = "projectwiki_prefs"
-MAX_AGE = 365 * 24 * 60 * 60
+
+
+def requested(request):
+    saved = browser_options.read(request, COOKIE, {})
+    return {key: value for key, value in saved.items() if key in OPTIONS and isinstance(value, str)}
 
 
 def current(request):
     """Retired options fall back independently without losing other preferences."""
-    prefs = DEFAULTS.copy()
-    if not (raw := request.COOKIES.get(COOKIE)):
-        return prefs
-    try:
-        saved = signing.loads(raw, salt=COOKIE, max_age=MAX_AGE)
-    except signing.BadSignature:
-        return prefs
-    if isinstance(saved, dict):
-        for field, choices in OPTIONS.items():
-            value = saved.get(field)
-            if isinstance(value, str) and value in choices:
-                prefs[field] = value
-    return prefs
+    return DEFAULTS | {k: v for k, v in requested(request).items() if v in OPTIONS[k]}
 
 
 @require_POST
@@ -76,15 +68,5 @@ def update(request):
             target = reverse("explore")
         response = HttpResponseRedirect(target)
 
-    if reset:
-        response.delete_cookie(COOKIE, samesite="Lax")
-    else:
-        response.set_cookie(
-            COOKIE,
-            signing.dumps(prefs, salt=COOKIE),
-            max_age=MAX_AGE,
-            secure=settings.SESSION_COOKIE_SECURE,
-            httponly=True,
-            samesite="Lax",
-        )
+    browser_options.write(response, COOKIE, None if reset else prefs)
     return response

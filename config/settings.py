@@ -111,6 +111,7 @@ PROJECTWIKI_METHODS = {
     "retrieval": {
         "default": ("名称与词条全文", "wiki.discovery.retrieval.retrieve"),
         "names": ("仅名称、别名与标识", "wiki.discovery.retrieval.names_only"),
+        "references": ("全文与来源链接", "wiki.discovery.retrieval.references"),
     },
     "judgment": {
         "default": ("按版本与用法判断", "wiki.discovery.decisions.decide"),
@@ -122,6 +123,10 @@ PROJECTWIKI_METHODS = {
     },
 }
 PROJECTWIKI_METHOD_DEFAULTS = {}
+PROJECTWIKI_SEARCH_HINTS = {
+    "references": "搜索名称、功能、仓库路径或来源链接",
+    "names": "搜索软件名称、别名或标识",
+}
 for _slot, _choices in PROJECTWIKI_METHODS.items():
     _choices["off"] = ("停用", "")
     _prefix = f"PROJECTWIKI_{_slot.upper()}"
@@ -130,6 +135,25 @@ for _slot, _choices in PROJECTWIKI_METHODS.items():
     PROJECTWIKI_METHOD_DEFAULTS[_slot] = os.getenv(
         f"{_prefix}_METHOD", "custom" if _custom else "default"
     )
+
+# Presets reference registry IDs. Omitted method slots follow the live site defaults.
+PROJECTWIKI_PROFILES = {
+    "user": {
+        "label": "普通用户",
+        "description": "按需求筛选软件，查看同一功能下的使用反馈。",
+        "enabled": ["discovery", "grouping", "workspace"],
+        "grouping": "feature",
+    },
+    "developer": {
+        "label": "开发者",
+        "description": "用仓库路径找项目，追溯组件关系和原始讨论。",
+        "enabled": ["discovery", "grouping", "workspace"],
+        "view": "developer",
+        "methods": {"classification": "usage", "retrieval": "references"},
+        "layout": "grid",
+        "grouping": "source",
+    },
+}
 
 # Extra source schemas are installed by the site, independent of optional readers.
 PROJECTWIKI_ENTRY_TYPES = tuple(

@@ -41,8 +41,10 @@
 </section>
 <section class="panel block" id="feedback"><div class="row crumb"><h2>用户反馈 {% if show_section_counts %}<span class="count">{{ feedback|length }}</span>{% endif %}</h2>
 <a href="{% url 'artifact_results' software.pk %}">共享加工结果</a></div>
+{% if feedback and not plugins.grouping %}<p class="muted">反馈分组未启用或不可用，以下逐条展示原文。</p>{% endif %}
 {% if plugins.grouping and feedback %}
 <details class="group-settings"><summary>切换分组方式</summary>{% include "wiki/group_form.html" %}</details>
+{% if prefs.grouping == "off" %}<p class="muted">已关闭分组，以下逐条展示反馈。</p>{% endif %}
 {% for label,rows in groups %}<h3>{{ label }}</h3>{% for row in rows %}{% include 'wiki/row.html' %}{% endfor %}{% endfor %}
 {% else %}{% for row in feedback %}{% include 'wiki/row.html' %}{% empty %}<p class="muted">还缺使用者的具体反馈。</p>{% endfor %}{% endif %}</section>
 </div>

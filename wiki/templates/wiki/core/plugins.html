@@ -1,9 +1,59 @@
 {% extends shell_template %}
+{% load static %}
 {% block title %}插件管理{% endblock %}
+{% block styles %}<link rel="stylesheet" href="{% static 'wiki/profiles.css' %}">{% endblock %}
 {% block main %}
 <div class="plugin-page">
   <div class="row"><h1>插件管理</h1><a class="outline" href="/">返回首页</a></div>
-  <p class="muted">更改只影响这个浏览器。停用全部插件后，仍可搜索、导出和贡献基础词条，审核人仍可核对来源。</p>
+  <p class="muted">设置只保存在这个浏览器。切换预设会替换已应用的组合，保留配色和原始词条。</p>
+  <section class="profiles" aria-labelledby="profiles-title">
+    <div class="row">
+      <h2 id="profiles-title">插件预设</h2>
+      <span class="muted">当前组合 · {{ profile_label }}{% if profile_customized %} · 已调整{% endif %}</span>
+    </div>
+    {% if profile_warnings %}<p class="notice profile-warning" role="status">{{ profile_warnings|join:" " }}</p>{% endif %}
+    <div class="profile-grid">
+      {% for profile in profiles %}
+      <article class="profile{% if profile.personal %} personal{% endif %}" data-profile="{{ profile.key }}"
+               aria-labelledby="profile-{{ forloop.counter }}"{% if profile.active %} aria-current="true"{% endif %}>
+        <div class="profile-info">
+          <h3 id="profile-{{ forloop.counter }}">
+            <svg aria-hidden="true"><use href="{% if profile.personal %}#sliders{% elif profile.key == 'developer' %}#code{% elif profile.key == 'user' %}#i-user{% else %}#i-sync{% endif %}"/></svg>
+            {{ profile.label }}
+            {% if profile.active %}<small>{% if profile_customized %}已调整{% else %}使用中{% endif %}</small>{% endif %}
+          </h3>
+          {% if profile.description %}<p>{{ profile.description }}</p>{% endif %}
+          {% if plugins.workspace %}<dl class="profile-specs">
+            {% for title,value in profile.summary %}<div><dt>{{ title }}</dt><dd>{{ value }}</dd></div>{% endfor %}
+          </dl>{% else %}<p class="muted">{% for title,value in profile.summary %}{{ title }} · {{ value }}{% if not forloop.last %} / {% endif %}{% endfor %}</p>{% endif %}
+          {% if profile.warnings %}<p class="profile-warning">{{ profile.warnings|join:" " }}</p>{% endif %}
+        </div>
+        <form method="post" action="{% url 'profiles' %}">
+          {% csrf_token %}
+          <input type="hidden" name="profile" value="{{ profile.key }}">
+          <button class="outline small" name="action" value="apply" aria-describedby="profile-{{ forloop.counter }}">{% if profile.active %}重新应用{% else %}使用此预设{% endif %}</button>
+          {% if profile.personal %}
+          <details>
+            <summary aria-describedby="profile-{{ forloop.counter }}">删除</summary>
+            <button class="link danger" name="action" value="delete" aria-describedby="profile-{{ forloop.counter }}">确认删除</button>
+          </details>
+          {% endif %}
+        </form>
+      </article>
+      {% endfor %}
+    </div>
+    {% if can_save_profile %}
+    <form class="profile-save" method="post" action="{% url 'profiles' %}">
+      {% csrf_token %}
+      <label for="profile-name">另存当前组合</label>
+      <input id="profile-name" type="text" name="name" maxlength="24" required placeholder="输入组合名称" aria-describedby="profile-hint">
+      <button class="primary" name="action" value="save">保存组合</button>
+      <small id="profile-hint">仅保存已应用的设置，最多 5 个组合。</small>
+    </form>
+    {% else %}
+    <p class="muted">已保存 5 个组合。请先删除一个，再保存新组合。</p>
+    {% endif %}
+  </section>
   <form method="post" class="plugin-form">{% csrf_token %}
     <section class="panel block">
       <div class="row"><h2>站点预装插件</h2><span class="muted">已启用 {{ plugins|length }} / {{ options|length }}</span></div>
@@ -15,6 +65,7 @@
       </label>
       {% empty %}<p>站点未提供插件，当前只开放基础词条。</p>{% endfor %}
       {% if options %}
+      <p class="muted">停用全部插件后，仍可搜索、导出和贡献基础词条，审核人仍可核对来源。</p>
       <div class="actions flow">
         <button class="primary" name="action" value="save">应用选择</button>
         <button class="outline" name="action" value="disable-all">全部停用</button>

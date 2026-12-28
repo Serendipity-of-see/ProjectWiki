@@ -3,6 +3,7 @@
 {% block main %}
 <div class="basic narrow">
   <div class="row"><h1>基础词条</h1><a class="outline" href="{% url 'entry_new' %}">提交原始资料</a></div>
+  {% if request.resolver_match.url_name == "explore" and not plugins.discovery %}<p class="muted">软件发现未启用或不可用。仅按文字查询基础词条，未应用软件筛选条件。<a href="{% url 'plugins' %}">管理插件</a></p>{% endif %}
   <form class="basic actions flow" method="get" role="search" action="{% url 'entries' %}">
     <input type="search" name="q" value="{{ q }}" maxlength="240" aria-label="搜索词条"
            placeholder="标题、正文、网址或对象名称">

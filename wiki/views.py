@@ -13,8 +13,9 @@ from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
 from rest_framework.exceptions import APIException
 
-from . import basic, contracts, preferences, runtime, visibility, workflow
+from . import basic, contracts, preferences, profiles, runtime, visibility, workflow
 from .core_views import error_text
+from .discovery import selection
 from .forms import ContributionForm
 from .models import Condition, Relation, Software
 from .presentation import (
@@ -32,7 +33,9 @@ def _filters(request):
     params = request.GET
     must = list(dict.fromkeys(params.getlist("must")[:30]))
     return {
-        "preset": "developer" if params.get("preset") == "developer" else "user",
+        "preset": params.get("preset")
+        if params.get("preset") in ("user", "developer")
+        else profiles.library(request)["view"],
         "must": must,
         "prefer": [key for key in params.getlist("prefer")[:30] if key not in must],
         "q": params.get("q", "")[:240].strip(),
@@ -70,6 +73,7 @@ def explore(request):
     if pipeline:
         # Explicit comparisons may have evaluated additional, off-page products.
         data.update(pipeline.metadata())
+    data["warnings"] = data.get("warnings", []) + selection.warnings(request)
     sections = [
         (key, list(items)) for key, items in groupby(data["results"], key=lambda row: row["status"])
     ]
@@ -84,6 +88,7 @@ def explore(request):
             **filters,
             **data,
             "sections": sections,
+            "search_hint": selection.search_hint(request, data.get("methods", {})),
             "conditions": pipeline.data.conditions if pipeline else Condition.objects.all(),
             "selected": selected,
             "compare": compare,
@@ -191,7 +196,7 @@ def detail(request, slug):
             "selected": list(dict.fromkeys(request.GET.getlist("compare")))[:4],
             "item": result["results"][0],
             "show_section_counts": show_section_counts,
-            "warnings": result.get("warnings", []),
+            "warnings": result.get("warnings", []) + selection.warnings(request),
             "method_notes": result.get("method_notes", []),
             "sources": [
                 row for row in current if row.entry.kind == "source" and row not in feedback

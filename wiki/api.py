@@ -10,7 +10,8 @@ from rest_framework.exceptions import PermissionDenied
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 
-from . import basic, contracts, runtime, workflow
+from . import basic, contracts, profiles, runtime, workflow
+from .discovery import selection
 from .inputs import StrictSerializer, Text
 from .presentation import is_catalog_entry, public_revision, serialize_revision
 
@@ -37,12 +38,16 @@ def search(request):
     query = data.validated_data
     result = None
     if query.pop("mode") != "basic":
+        if "preset" not in request.data:
+            query["preset"] = profiles.library(request)["view"]
         result = runtime.call(request, "discovery", "search", validate=contracts.results, **query)
     if result is None:
         result = basic.search(query["q"], query["page"])
         result["unapplied"] = [key for key in ("must", "prefer", "candidates") if query[key]]
         if query["preset"] != "user":
             result["unapplied"].append("preset")
+    elif notes := selection.warnings(request):
+        result = {**result, "warnings": result.get("warnings", []) + notes}
     return Response(result)
 
 

@@ -1,4 +1,4 @@
-# ProjectWiki v0.5 开发说明
+# ProjectWiki v0.6 开发说明
 
 [启动与演示](../README.md) · [客户端操作](../skills/projectwiki/references/client.md) · [导入样例](../wiki/samples.py) · [S31 和 S30](../skills/projectwiki/references/backup.json)
 
@@ -25,7 +25,11 @@ try {
 - 发现接口 `explore`、`compare`、`search` 的返回值在 [contracts](../wiki/contracts.py) 检查。分组接口 `groups` 要覆盖所有输入成员。展示接口 `presentation` 由 [context](../wiki/context.py) 校验页面壳与结果模板。此处防护覆盖加载、同步调用和关键输出结构，无法隔离恶意代码或所有嵌套模板的异常。测试示例见 [test_runtime](../wiki/test_runtime.py) 和 [test_fallback](../wiki/test_fallback.py)。
 - [工作区](../wiki/workspace.py) 提供主题 CSS、整体框架和结果模板。[偏好注册表](../wiki/preferences.py) 可增加配色、布局及内置分组算法。用户选择保存在此浏览器，与启停能力分开。停用再恢复插件时沿用已有的外观选择。
 
-## 单独替换发现算法
+## 组合预设与单独替换
+
+[第 38 篇](../38-插件组合与预设管理.md)提供站点新增预设的示例。预设通过 [profiles](../wiki/profiles.py) 组合短标识，浏览器用 [profile_views](../wiki/profile_views.py) 处理操作。向 `/plugins/profiles/` 发送带 CSRF 的表单。应用和删除传 `action=apply` 或 `action=delete` 以及 `profile`，另存传 `action=save` 和 `name`。不接受模块路径或客户端直接编写的配置。历史偏好沿用原签名和键名，另一个签名 Cookie 保存当前预设标识、默认视角及个人组合。设为「跟随站点」才会自动纳入后续新增的插件。恢复默认会重置分组和布局，保留配色与个人组合。
+
+网页和同一浏览器的搜索接口未指定 `preset` 时使用组合视角。显式 `preset` 只影响本次视角。独立客户端没有浏览器 Cookie，继续按站点配置查询。检索方法下线后页面和增强查询的 `warnings` 会提示回退。基础模式仍由独立的基础查询处理。
 
 打开「插件管理 → 发现算法」可切换五个独立选项。正常使用无需设置。站点可用 `PROJECTWIKI_RETRIEVAL_METHOD=names` 更改默认检索，或用 `PROJECTWIKI_RETRIEVAL_PROVIDER` 指向自己的函数。只加载配置中登记的实现。接口、选择优先级、失效状态和重放示例见[第 36 篇](../36-发现算法拆分与复用.md)。
 
@@ -96,9 +100,10 @@ uv run ruff format --check .
 uv run python manage.py test wiki checks.test_skill_http --noinput
 uv run python -B -S -m unittest discover -s skills/projectwiki/tests
 node --check wiki/static/wiki/site.js
+node --check wiki/static/wiki/preferences.js
 ```
 
-网站、迁移与 HTTP 联调 180 项，客户端 17 项。浏览器另有 1 项完整流程，覆盖共享分组、人工另存、撤销、关系历史、更换算法、软件分析和无插件投稿、核验与纠错，需本机 Chrome。使用 [Django 临时测试数据库](https://docs.djangoproject.com/en/5.2/topics/testing/tools/#liveservertestcase)，不会给开发站增加投稿。浏览器以预建会话切换角色，窄屏流程另测表单登录。窄屏是模拟视口，无真实移动设备验证。
+网站、迁移与 HTTP 联调 198 项，客户端 17 项。浏览器另有 1 项完整流程，覆盖预设切换、来源链接检索、个人组合保存和删除、共享分组、人工另存、撤销、关系历史、更换算法、软件分析和无插件投稿、核验与纠错，需本机 Chrome。使用 [Django 临时测试数据库](https://docs.djangoproject.com/en/5.2/topics/testing/tools/#liveservertestcase)，不会给开发站增加投稿。浏览器以预建会话切换角色，窄屏另测预设与表单登录。窄屏是模拟视口，无真实移动设备验证。
 
 ```powershell
 uv run --with playwright python manage.py test checks.browser --noinput

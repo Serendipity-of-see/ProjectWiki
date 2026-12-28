@@ -2,13 +2,23 @@ from django.contrib import admin
 from django.contrib.auth import views as auth
 from django.urls import path
 
-from wiki import api, artifact_views, basic, core_views, preferences, relation_views, runtime, views
+from wiki import (
+    api,
+    artifact_views,
+    basic,
+    core_views,
+    preferences,
+    profile_views,
+    relation_views,
+    views,
+)
 from wiki.discovery import selection
 
 urlpatterns = [
     path("admin/", admin.site.urls),
     path("", views.explore, name="explore"),
-    path("plugins/", runtime.plugins, name="plugins"),
+    path("plugins/", profile_views.plugins, name="plugins"),
+    path("plugins/profiles/", profile_views.manage, name="profiles"),
     path("plugins/discovery/", selection.save, name="discovery_preferences"),
     path("entries/", basic.index, name="entries"),
     path("entries/new/", core_views.compose, name="entry_new"),

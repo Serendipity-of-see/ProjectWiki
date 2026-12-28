@@ -11,7 +11,7 @@
   <div class="search-tools">
     <div class="searchbox">
       <svg><use href="#search"/></svg>
-      <input type="search" name="q" value="{{ q }}" maxlength="240" placeholder="搜索软件名称、功能或使用场景" aria-label="搜索软件、功能或使用场景" autocomplete="off">
+      <input type="search" name="q" value="{{ q }}" maxlength="240" placeholder="{{ search_hint|default:'搜索软件名称、功能或使用场景' }}" aria-label="搜索软件、功能或使用场景" autocomplete="off">
       <kbd class="work-only">/</kbd>
       <button class="primary" type="submit">搜索</button>
     </div>

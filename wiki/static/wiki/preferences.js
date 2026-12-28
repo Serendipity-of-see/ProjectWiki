@@ -72,6 +72,10 @@ styleForm.addEventListener('submit', async event => {
       radio.defaultChecked = radio.value === result[radio.name];
     }
     const explore = document.querySelector('#explore');
+    if (values.has('layout') && document.querySelector('.plugin-page') && originalLayout !== result.layout) {
+      location.reload();
+      return;
+    }
     if (explore && originalLayout !== result.layout) {
       // Keep the filters, page and pending comparison across server-rendered views.
       const url = new URL(location.href);

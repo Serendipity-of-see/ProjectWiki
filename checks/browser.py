@@ -166,6 +166,47 @@ class HandoffBrowserTest(StaticLiveServerTestCase):
         expect(page.locator(".compare th a")).to_have_count(2)
         self.pause()
 
+    def plugin_profiles(self):
+        page = self.page
+        self.go("/plugins/")
+        developer = page.locator('[data-profile="developer"]')
+        developer.get_by_role("button", name="使用此预设").click()
+        expect(developer).to_have_attribute("aria-current", "true")
+        self.click("返回首页")
+        expect(page.locator(".cards .tile")).to_have_count(6)
+        expect(page.locator("[name=preset][value=developer]")).to_be_checked()
+        self.pause()
+        page.get_by_role("searchbox").fill("pbek/QOwnNotes/issues/2189")
+        self.click("搜索")
+        expect(page.locator('.tile[data-slug="qownnotes"]')).to_have_count(1)
+        self.save("references")
+        self.pause(1500)
+        self.go("/plugins/")
+        self.click("发现算法")
+        page.locator("[name=statistics]").select_option("off")
+        self.click("应用算法")
+        expect(developer).to_contain_text("已调整")
+        page.locator("#profile-name").fill("只查开发依据")
+        self.click("保存组合")
+        personal = page.locator(".profile.personal")
+        expect(personal).to_have_attribute("aria-current", "true")
+        self.save("profiles")
+        self.pause(1500)
+        page.locator('[data-profile="user"] button').click()
+        self.click("全部停用")
+        expect(page.locator("h1")).to_have_text("基础词条")
+        self.click("插件管理")
+        personal.get_by_role("button", name="使用此预设").click()
+        self.click("返回首页")
+        expect(page.locator(".cards")).to_contain_text("反馈未统计")
+        self.go("/plugins/")
+        personal.locator("summary").click()
+        self.click("确认删除")
+        expect(personal).to_have_count(0)
+        expect(page.locator(".profiles")).to_contain_text("自定义")
+        self.click("恢复默认插件")
+        expect(page.locator("[name=preset][value=user]")).to_be_checked()
+
     def plugins_and_layout(self):
         page = self.page
         self.go("/")
@@ -326,6 +367,7 @@ class HandoffBrowserTest(StaticLiveServerTestCase):
             self.page.on("pageerror", lambda error: errors.append(str(error)))
             try:
                 self.walkthrough()
+                self.plugin_profiles()
                 self.plugins_and_layout()
                 self.shared_results()
                 self.core_publication()
@@ -351,6 +393,12 @@ class HandoffBrowserTest(StaticLiveServerTestCase):
             ]:
                 self.go(url)
                 if url == "/plugins/":
+                    phone.locator('[data-profile="developer"] button').click()
+                    expect(phone.locator('[data-profile="developer"]')).to_have_attribute(
+                        "aria-current", "true"
+                    )
+                    self.save("profiles-mobile")
+                    phone.locator('[data-profile="site"] button').click()
                     self.click("发现算法")
                     expect(phone.locator(".method-settings select")).to_have_count(5)
                 if url.endswith("/results/"):

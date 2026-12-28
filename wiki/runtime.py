@@ -6,16 +6,14 @@ from importlib import import_module
 
 from django import db
 from django.conf import settings
-from django.core import signing
 from django.core.exceptions import BadRequest, PermissionDenied, SuspiciousOperation
-from django.http import Http404, HttpResponseBadRequest
-from django.shortcuts import redirect, render
-from django.views.decorators.http import require_http_methods
+from django.http import Http404
 from rest_framework.exceptions import APIException
+
+from . import browser_options
 
 logger = logging.getLogger(__name__)
 COOKIE = "pw_capabilities"
-AGE = 365 * 86400
 # A plugin must not turn a database failure or a rejected request into a successful fallback.
 PROPAGATE = (db.Error, BadRequest, SuspiciousOperation, PermissionDenied, Http404, APIException)
 
@@ -42,19 +40,16 @@ SLOTS = {
 }
 
 
-def _selection(request, installed):
-    try:
-        saved = signing.loads(request.COOKIES[COOKIE], salt=COOKIE, max_age=AGE)
-    except (KeyError, signing.BadSignature):
-        return set(installed)
-    return set(installed).intersection(saved) if isinstance(saved, list) else set(installed)
+def requested(request):
+    installed = list(settings.PROJECTWIKI_PLUGINS)
+    return {key for key in browser_options.read(request, COOKIE, installed) if isinstance(key, str)}
 
 
 def resolve(request):
     if hasattr(request, "_wiki_runtime"):
         return request._wiki_runtime
     installed = dict(settings.PROJECTWIKI_PLUGINS)
-    selected = _selection(request, installed)
+    selected = requested(request)
     active, options = {}, []
     for key, slot in SLOTS.items():
         if key not in installed:
@@ -120,40 +115,3 @@ def call(request, key, method, *args, validate=None, **kwargs):
                 del providers[name]
                 option["state"] = "依赖未启用"
         return None
-
-
-@require_http_methods(["GET", "POST"])
-def plugins(request):
-    from .discovery import selection
-
-    if request.method == "GET":
-        return render(
-            request,
-            "wiki/core/plugins.html",
-            {
-                "options": resolve(request)[1],
-                "nav": "plugins",
-                "method_options": selection.options(request),
-            },
-        )
-    action = request.POST.get("action")
-    chosen = set(request.POST.getlist("enabled"))
-    if action not in {"reset", "disable-all", "save"} or not chosen.issubset(
-        SLOTS.keys() & set(settings.PROJECTWIKI_PLUGINS)
-    ):
-        return HttpResponseBadRequest("请选择站点提供的插件。")
-    response = redirect("explore")
-    if action == "reset":
-        response.delete_cookie(selection.COOKIE, samesite="Lax")
-        response.delete_cookie(COOKIE, samesite="Lax")
-    else:
-        value = [] if action == "disable-all" else sorted(chosen)
-        response.set_cookie(
-            COOKIE,
-            signing.dumps(value, salt=COOKIE),
-            max_age=AGE,
-            httponly=True,
-            secure=settings.SESSION_COOKIE_SECURE,
-            samesite="Lax",
-        )
-    return response
