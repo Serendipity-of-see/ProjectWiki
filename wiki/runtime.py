@@ -34,6 +34,12 @@ SLOTS = {
     "grouping": Capability(
         "反馈分组", "在软件详情中按来源或功能整理反馈。依赖软件发现。", ("groups",), ("discovery",)
     ),
+    "research": Capability(
+        "需求调研",
+        "从使用反馈、原始出处与条件判断中整理可复用的证据。依赖软件发现。",
+        ("summarize",),
+        ("discovery",),
+    ),
     "workspace": Capability(
         "工作区外观", "提供专业工作区、配色主题及列表和卡片布局。", ("presentation",)
     ),
@@ -82,6 +88,18 @@ def active(request):
     return resolve(request)[0]
 
 
+def discovery_pipeline(request, *, defaults=None):
+    """One public snapshot per request, including comparisons and research."""
+    if not hasattr(request, "_wiki_pipeline"):
+        from .discovery import selection
+        from .discovery.pipeline import Pipeline
+        from .discovery.snapshot import load_dataset
+
+        choices = {**(defaults or {}), **selection.selected(request)}
+        request._wiki_pipeline = Pipeline(load_dataset(), choices)
+    return request._wiki_pipeline
+
+
 def call(request, key, method, *args, validate=None, **kwargs):
     """Return None for an unavailable provider. Failures affect this request only."""
     providers, options = resolve(request)
@@ -90,13 +108,7 @@ def call(request, key, method, *args, validate=None, **kwargs):
     try:
         # Only providers opting into the method contract receive a shared pipeline.
         if key == "discovery" and getattr(providers[key], "METHOD_API", None) == 1:
-            from .discovery import selection
-            from .discovery.pipeline import Pipeline
-            from .discovery.snapshot import load_dataset
-
-            if not hasattr(request, "_wiki_pipeline"):
-                request._wiki_pipeline = Pipeline(load_dataset(), selection.selected(request))
-            kwargs["pipeline"] = request._wiki_pipeline
+            kwargs["pipeline"] = discovery_pipeline(request)
         result = getattr(providers[key], method)(*args, **kwargs)
         if result is None:
             raise ValueError("Plugin returned no result")

@@ -17,6 +17,7 @@
     </div>
     <button type="button" class="outline fold work-only" aria-controls="filter-panel" aria-expanded="true"><svg><use href="#sliders"/></svg>筛选条件{% if must or prefer %}<span class="count">{% with extra=prefer|length %}{{ must|length|add:extra }}{% endwith %}</span>{% endif %}<svg class="cue"><use href="#i-down"/></svg></button>
   </div>
+  {% if plugins.research %}<div class="row research-start"><span class="muted">想查实际用法和失败记录？用当前需求与条件调研，范围为全站软件。</span><button class="link" formaction="{% url 'research' %}">查看调研依据 →</button></div>{% endif %}
   <section id="filter-panel" class="panel filters">
     <div class="row"><h2>筛选条件</h2><a href="/?preset={{ preset }}&amp;q={{ q|urlencode }}">重置条件</a></div>
     <p class="muted">勾选必须满足的条件，点星标设为偏好。</p>

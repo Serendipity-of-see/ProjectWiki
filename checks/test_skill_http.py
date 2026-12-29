@@ -38,6 +38,21 @@ class SkillHttpTest(LiveServerTestCase):
         self.assertEqual(prompt.call_count, int(authenticated))
         return out.getvalue()
 
+    def test_research_reuses_only_a_signed_snapshot(self):
+        populate(account("editor", "edit_analysis"), account("reviewer", "review_source"))
+        self.token = Token.objects.create(user=account("agent")).key
+        args = ("research", "Backup", "--candidate", "joplin-backup")
+        before = self.invoke(*args)
+        with TemporaryDirectory() as folder:
+            path = Path(folder) / "research.json"
+            path.write_text(before, encoding="utf-8")
+            after = json.loads(self.invoke(*args, "--since", path))
+        self.assertTrue(after["evidence"])
+        self.assertEqual(len(after["evidence"]), len(json.loads(before)["evidence"]))
+        for ref in after["evidence"]:
+            self.assertEqual(ref["state"], "unchanged")
+            self.assertNotIn("text", ref)
+
     def test_public_results_and_relations_use_exact_ids_and_no_login(self):
         editor = account("editor", "edit_analysis")
         populate(editor, account("reviewer", "review_source"))

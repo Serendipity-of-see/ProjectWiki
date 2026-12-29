@@ -1,0 +1,82 @@
+{% extends shell_template %}
+{% load static %}
+{% block title %}需求调研{% endblock %}
+{% block styles %}<link rel="stylesheet" href="{% static 'wiki/research.css' %}">{% endblock %}
+{% block main %}
+<div class="research">
+  <div class="row"><h1>需求调研</h1><a class="outline" href="{% url 'explore' %}">返回探索</a></div>
+  <p class="muted">先从已收录的原文找候选。短语命中只解释为何入选，必须条件单独核对。{% if demo %}演示预载的审核流程为模拟，出处可回查。{% endif %}</p>
+  <form method="get" class="panel question">
+    <div class="ask"><input aria-label="描述需求" type="search" name="q" maxlength="240" value="{{ q }}" placeholder="例如，安卓手机和电脑不同时在线，怎么同步笔记？"><button class="primary">查找候选</button></div>
+    <div class="row tools">
+      <div class="examples">试一试
+        <a href="?q=安卓手机和电脑不同时在线怎么同步Obsidian笔记">错时同步笔记</a>
+        <a href="?q=每月留一份笔记备份&amp;must=monthly">每月保留备份</a>
+        <a href="?q=同步&amp;must=offline&amp;must=direct">错时且无第三端</a>
+      </div>
+      <label>视角 <select name="preset"><option value="user">找软件</option><option value="developer" {% if preset == 'developer' %}selected{% endif %}>开发参考</option></select></label>
+    </div>
+    {% for key in candidates %}<input type="hidden" name="candidates" value="{{ key }}">{% endfor %}
+    {% for key in prefer %}<input type="hidden" name="prefer" value="{{ key }}">{% endfor %}
+    {% if prefer or candidates %}<p>偏好 {{ prefer|join:"、"|default:"无" }} · 限定候选 {{ candidates|join:"、"|default:"无" }} <a href="?{{ unrestricted }}">清除偏好和候选限制</a></p>{% endif %}
+    <details {% if must %}open{% endif %}><summary>必须条件{% if must %} · 已选 {{ must|length }} 项{% endif %}</summary>
+      <div class="require">
+        {% for term in conditions %}<label><input type="checkbox" name="must" value="{{ term.key }}" {% if term.key in must %}checked{% endif %}> {{ term.label }}</label>{% endfor %}
+        {% for value in extra_must %}<label><input type="checkbox" name="must" value="{{ value }}" checked> {{ value }}</label>{% endfor %}
+      </div>
+      <button class="outline small">重新核对</button>
+    </details>
+  </form>
+  {% include "wiki/method_notes.html" %}
+  {% if unrecognized %}<p class="notice">未识别条件 {{ unrecognized|join:"、" }}，请复核。</p>{% endif %}
+  <div class="row report-tools">
+    <h2>{{ total }} 个候选</h2>
+    <form method="post" class="actions flow">{% csrf_token %}
+      {% if has_previous %}<button class="link" name="action" value="forget">清除对照</button>{% endif %}
+      {% if evidence %}<input type="hidden" name="checkpoint" value="{{ checkpoint }}"><button class="outline small" name="action" value="remember">{% if has_previous %}更新对照{% else %}记住本页修订{% endif %}</button>{% endif %}
+      <a href="?{{ params }}&amp;page={{ page }}&amp;download=1">导出本页 JSON</a>
+    </form>
+  </div>
+  <p class="muted">{% if has_previous %}与上次记住的原文相比，本页{% if changed %}有 {{ changed|length }} 条新增或更正。{% else %}没有新增或更正。{% endif %}未出现的原文可能不在本次范围。{% else %}记住后只在此浏览器保留本页列出的词条编号和修订号，最长 30 天。{% endif %}</p>
+  <p class="muted">使用线索来自反馈标签。多条跟帖可能来自同一个人，帖子量不能推算用户数。每个候选最多摘选 8 条原始资料。</p>
+  {% for row in results %}
+    <article class="panel report" id="candidate-{{ row.slug }}">
+      <div class="row">
+        <h2><a href="{% url 'detail' row.slug %}?{{ params }}">{{ row.name }} ↗</a></h2>
+        <strong class="status {{ row.status }}">{% if row.status == 'match' %}符合已选条件{% elif row.status == 'unknown' %}待验证{% elif row.status == 'fail' %}不符合{% else %}候选{% endif %}</strong>
+      </div>
+      {% if row.summary %}<p>{{ row.summary }}</p>{% endif %}
+      {% if row.status != 'candidate' %}<p>{{ row.reason }}</p>{% endif %}
+      {% if row.matched %}<p class="muted">命中 {{ row.matched|join:" · " }}</p>{% endif %}
+      {% if row.checks %}{% include 'wiki/checks.html' with checks=row.checks %}{% endif %}
+      {% if row.status == 'candidate' %}<p class="muted">用法 · {{ row.path_label }}{% for alt in row.alternatives %} / {{ alt.path_label }}{% endfor %}</p>
+      {% else %}{% for alt in row.alternatives %}<p class="muted">另一用法 · {{ alt.path_label }}{% if alt.reason != alt.path_label %} · {{ alt.reason }}{% endif %}</p>{% endfor %}{% endif %}
+      {% for link in row.related %}<p>{% if link.id %}<a href="{% url 'relation_history' link.id %}">开发参考 · {{ link.title }}</a>{% else %}开发参考 · {{ link.source_name }} / {{ link.target_name }}{% endif %}</p>{% endfor %}
+      <div class="field-grid">
+        <section>
+          <h3>使用反馈{% if row.counts.feedback == None %} · 未统计{% endif %}</h3>
+          {% if row.signals and row.counts.feedback != None %}
+          <div class="signals">{% for label, ids in row.signals.items %}<a class="chip" href="#ref-{{ ids.0 }}">{{ label }} {{ ids|length }}</a>{% endfor %}<small>本页帖子可有多个标签</small></div>
+          {% endif %}
+          {% for thread in row.discussions %}
+          <div class="thread">
+            {% for ref in thread %}
+              {% if not forloop.first %}<small>同一讨论的其他帖子</small>{% endif %}
+              {% include "wiki/research_source.html" %}
+            {% endfor %}
+          </div>
+          {% empty %}<p class="muted">本页未列出使用反馈。</p>{% endfor %}
+        </section>
+        <aside>
+          <h3>需要补查</h3>
+          {% for gap in row.gaps %}<p class="gap">{{ gap }}</p>{% empty %}<p>所选条件未标出缺口。仍需核对具体场景。</p>{% endfor %}
+          <h3>其他原始资料</h3>
+          {% for ref in row.docs %}{% include "wiki/research_source.html" %}{% empty %}<p class="muted">未列出其他资料。</p>{% endfor %}
+          <a class="all-evidence" href="{% url 'detail' row.slug %}?{{ params }}#feedback">查看全部依据 →</a>
+        </aside>
+      </div>
+    </article>
+  {% empty %}<p class="notice">站内未找到候选。可换用别名或减少限制，再从站外查找，仍不能据此判定没有现成方案。</p>{% endfor %}
+  {% if pages > 1 %}<div class="actions">{% if page > 1 %}<a href="?{{ params }}&amp;page={{ page|add:'-1' }}">上一页</a>{% endif %} {{ page }} / {{ pages }} {% if page < pages %}<a href="?{{ params }}&amp;page={{ page|add:'1' }}">下一页</a>{% endif %}</div>{% endif %}
+</div>
+{% endblock %}

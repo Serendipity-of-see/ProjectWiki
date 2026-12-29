@@ -59,7 +59,7 @@
       <div class="row"><h2>站点预装插件</h2><span class="muted">已启用 {{ plugins|length }} / {{ options|length }}</span></div>
       {% for item in options %}
       <label class="plugin-option">
-        <svg><use href="{% if item.key == 'discovery' %}#i-explore{% elif item.key == 'grouping' %}#i-package{% else %}#i-appearance{% endif %}"/></svg>
+        <svg><use href="{% if item.key == 'discovery' %}#i-explore{% elif item.key == 'grouping' %}#i-package{% elif item.key == 'research' %}#book{% else %}#i-appearance{% endif %}"/></svg>
         <span><strong>{{ item.slot.title }}</strong> <small class="chip">{{ item.state }}</small><span class="desc">{{ item.slot.description }}</span></span>
         <input type="checkbox" name="enabled" value="{{ item.key }}" aria-label="{{ item.slot.title }}" {% if item.selected %}checked{% endif %}>
       </label>

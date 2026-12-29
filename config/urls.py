@@ -10,6 +10,7 @@ from wiki import (
     preferences,
     profile_views,
     relation_views,
+    research_views,
     views,
 )
 from wiki.discovery import selection
@@ -17,6 +18,8 @@ from wiki.discovery import selection
 urlpatterns = [
     path("admin/", admin.site.urls),
     path("", views.explore, name="explore"),
+    path("research/", research_views.research, name="research"),
+    path("api/v1/research", research_views.research_api, name="research_api"),
     path("plugins/", profile_views.plugins, name="plugins"),
     path("plugins/profiles/", profile_views.manage, name="profiles"),
     path("plugins/discovery/", selection.save, name="discovery_preferences"),

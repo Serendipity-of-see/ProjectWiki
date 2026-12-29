@@ -163,6 +163,25 @@ class Pipeline:
 
         return exact | self._run("identity", align, frozenset, other)
 
+    def hints(self, item, q):
+        """A retrieval method may explain its hits, never a condition verdict."""
+        if self._used.get("retrieval", {}).get("state") != "active":
+            return ()
+        explain = getattr(self._provider("retrieval")[0], "matches", None)
+        if not callable(explain):
+            return ()
+        try:
+            hints = explain(item, q, self.data.conditions)
+            if isinstance(hints, (list, tuple)) and all(
+                isinstance(word, str) and word in normalize(q) for word in hints[:6]
+            ):
+                return tuple(hints[:6])
+        except PROPAGATE:
+            raise
+        except Exception:
+            logger.warning("Retrieval explanation unavailable", exc_info=True)
+        return ()
+
     def scores(self, q: str):
         query = normalize(q)
         if not query:

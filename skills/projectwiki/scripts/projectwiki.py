@@ -47,6 +47,10 @@ class ClientError(Exception):
     """Only safe, local diagnostics may be shown in the terminal."""
 
 
+class ResearchUnavailable(ClientError):
+    """Only a missing research endpoint can fall back to the same site's basic search."""
+
+
 def site_origin(value):
     match = re.fullmatch(r"(https?)://([a-z0-9.-]+|\[::1\])(?::([0-9]{1,5}))?/?", value.lower())
     if not match or not value.isascii():
@@ -67,6 +71,8 @@ def site_origin(value):
             raise argparse.ArgumentTypeError("远端站点必须使用 HTTPS。")
         if host == "localhost":
             host = "127.0.0.1"
+    if port and int(port) == (443 if scheme == "https" else 80):
+        port = None
     return f"{scheme}://{host}" + (f":{int(port)}" if port else "")
 
 
@@ -97,6 +103,8 @@ def request(site, endpoint, *, body=None, token=None):
         response = client.getresponse()
         if 300 <= response.status < 400:
             raise ClientError("拒绝重定向，请核对指定站点。")
+        if endpoint == "research" and response.status == 404:
+            raise ResearchUnavailable("站点未提供调研接口。")
         if not 200 <= response.status < 300:
             reason = {
                 400: "检查输入字段、来源和依据。",
@@ -127,6 +135,58 @@ def request(site, endpoint, *, body=None, token=None):
 
 def positive(value):
     return type(value) is int and 0 < value < 2**63
+
+
+def checkpoint(data, site):
+    """Only the original server can verify the signature. Check format before sending."""
+    if not isinstance(data, dict) or not isinstance(data.get("site"), str):
+        raise ClientError("调研记录缺少站点地址。")
+    try:
+        origin = site_origin(data["site"])
+    except argparse.ArgumentTypeError as exc:
+        raise ClientError("调研记录中的站点无效。") from exc
+    if origin != site:
+        raise ClientError("调研记录与指定站点不符。")
+    value = data.get("checkpoint")
+    if not isinstance(value, str) or not re.fullmatch(r"[A-Za-z0-9._:-]{1,3800}", value):
+        raise ClientError("调研记录缺少有效的 checkpoint。")
+    return value
+
+
+def read_checkpoint(path, site):
+    try:
+        if not path.is_file():
+            raise ClientError("请指定上次调研结果的 JSON 文件。")
+        with path.open("rb") as stream:
+            raw = stream.read(MAX_RESPONSE + 1)
+        if len(raw) > MAX_RESPONSE:
+            raise ClientError("调研记录超过 4 MiB。")
+        data = json.loads(raw.decode("utf-8-sig"))
+    except (OSError, ValueError, RecursionError) as exc:
+        raise ClientError("无法读取调研记录，请检查路径与 UTF-8 JSON 格式。") from exc
+    return checkpoint(data, site)
+
+
+def research(site, query, since):
+    body = dict(query)
+    if since is not None:
+        body["since"] = read_checkpoint(since, site)
+    try:
+        data = request(site, "research", body=serialize(body).encode("utf-8"))
+    except ResearchUnavailable:
+        basic = serialize({**query, "mode": "basic"}).encode("utf-8")
+        data = request(site, "search", body=basic)
+        if data.get("mode") != "basic":
+            raise ClientError("站点未返回所请求的基础词条。") from None
+        return data
+    if (
+        data.get("mode") != "research"
+        or not isinstance(data.get("results"), list)
+        or not isinstance(data.get("evidence"), list)
+    ):
+        raise ClientError("调研响应缺少候选或证据列表。")
+    checkpoint(data, site)
+    return data
 
 
 def valid_uuid(value):
@@ -350,11 +410,14 @@ def parse_args(argv):
     )
     commands = parser.add_subparsers(dest="action", required=True)
     search = commands.add_parser("search", help="匿名查询，只输入公开条件")
-    search.add_argument("q", nargs="?", default="")
-    for key in ("must", "prefer", "candidate"):
-        search.add_argument("--" + key, action="append", default=[])
-    search.add_argument("--preset", choices=("user", "developer"), default="user")
-    search.add_argument("--page", type=int, default=1)
+    report = commands.add_parser("research", help="匿名查找候选、使用反馈和待补证据")
+    for reader in (search, report):
+        reader.add_argument("q", nargs="?", default="")
+        for key in ("must", "prefer", "candidate"):
+            reader.add_argument("--" + key, action="append", default=[])
+        reader.add_argument("--preset", choices=("user", "developer"), default="user")
+        reader.add_argument("--page", type=int, default=1)
+    report.add_argument("--since", type=Path, help="上次同站调研的 JSON 文件，仅发送 checkpoint")
     results = commands.add_parser("results", help="查看软件的共享分组、统计与修订来源")
     results.add_argument("slug", help="软件标识")
     relation = commands.add_parser("relation", help="按 UUID 查阅关系历史")
@@ -374,7 +437,7 @@ def parse_args(argv):
     args = parser.parse_args(argv)
     if args.action != "preview" and not args.site:
         parser.error("联网操作须用 --site 明确指定目标站点。")
-    if args.action == "search" and not 1 <= args.page <= 100000:
+    if args.action in ("research", "search") and not 1 <= args.page <= 100000:
         parser.error("页码须在 1 至 100000 之间。")
     if args.action == "results" and not re.fullmatch(r"[A-Za-z0-9_-]{1,100}", args.slug):
         parser.error("仅接受软件标识。")
@@ -392,7 +455,7 @@ def main(argv=None):
             raise ClientError(
                 "需要用户直接操作交互终端。可用 preview 离线核对，或前往网站手动操作。"
             )
-        if args.action == "search":
+        if args.action in ("research", "search"):
             query = {
                 "q": args.q,
                 "must": args.must,
@@ -401,9 +464,13 @@ def main(argv=None):
                 "candidates": args.candidate,
                 "page": args.page,
             }
-            if args.basic:
-                query["mode"] = "basic"
-            print(serialize(request(args.site, "search", body=serialize(query).encode("utf-8"))))
+            if args.action == "research":
+                data = research(args.site, query, args.since)
+            else:
+                if args.basic:
+                    query["mode"] = "basic"
+                data = request(args.site, "search", body=serialize(query).encode("utf-8"))
+            print(serialize(data))
         elif args.action == "results":
             print(serialize(request(args.site, f"software/{args.slug}/results")))
         elif args.action == "relation":

@@ -1,0 +1,37 @@
+.research { max-width:1060px; margin:auto; overflow-wrap:anywhere }
+.research .row,.research .actions { flex-wrap:wrap; gap:12px }
+.question,.report { margin:20px 0; padding:22px }
+.question { background:var(--soft) }
+.ask,.tools,.examples,.require label { display:flex; align-items:center; gap:12px }
+.ask input,.question select {
+  min-width:0; background:var(--surface); border:1px solid var(--edge); border-radius:7px; padding:8px;
+}
+.ask input { flex:1; font-size:15px; padding:11px 14px }
+.tools,.question details { margin-top:14px; color:var(--muted); font-size:13px }
+.question details[open] { border-top:1px solid var(--line); padding-top:14px }
+.question select { padding:5px 8px }
+.examples { flex-wrap:wrap; row-gap:6px }
+.require { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(250px,100%),1fr)); margin:14px 0; gap:12px }
+.report-tools { margin:24px 0 6px }
+.report-tools .actions { font-size:13px }
+.report .status { font-size:13px; background:var(--soft); padding:3px 12px; border-radius:6px }
+.report h2 a { color:var(--ink) }
+.field-grid { display:grid; grid-template-columns:minmax(0,1.65fr) minmax(0,1fr); gap:28px; margin-top:16px; border-top:1px solid var(--line) }
+.field-grid aside { padding-left:24px; border-left:1px solid var(--line) }
+.gap { margin:8px 0; border-left:3px solid var(--edge); padding-left:10px }
+.thread { border-top:1px solid var(--line); padding:4px 0 }
+.thread:first-of-type { border:0 }
+.thread small { display:block; margin-left:6px; padding-left:11px; border-left:2px solid var(--edge); font-size:12px }
+.signals { display:flex; align-items:center; flex-wrap:wrap; gap:6px; margin-bottom:12px; color:var(--muted) }
+.field-source { padding:7px 0; scroll-margin-top:90px }
+.field-source:target { outline:2px solid var(--edge); outline-offset:4px }
+.field-source summary { color:var(--ink); font-weight:500 }
+.field-source .meta { display:block; margin-top:4px; font-weight:400 }
+.field-source[open] { background:var(--soft); border-radius:7px; padding:12px; margin:6px 0 }
+.field-source a,.all-evidence { display:inline-block; margin-top:8px; font-size:13px }
+@media(max-width:780px) {
+  .question,.report { padding:15px }
+  .field-grid { grid-template-columns:minmax(0,1fr); gap:0 }
+  .field-grid aside { border-left:0; border-top:1px solid var(--line); padding:0 }
+  .ask { align-items:stretch; flex-direction:column }
+}

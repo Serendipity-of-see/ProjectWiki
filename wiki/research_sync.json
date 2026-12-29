@@ -1,0 +1,155 @@
+{
+  "syncthing": {
+    "name": "Syncthing",
+    "homepage": "https://syncthing.net/",
+    "summary": "在设备间同步文件夹。手机和电脑可同时在线直连，也可分别与常开的第三台设备同步笔记。",
+    "aliases": ["文件同步", "错时同步", "多端同步"],
+    "path": "两台设备同时在线",
+    "sources": [
+      {
+        "title": "官方 Android 客户端宣布停止维护",
+        "text": "维护者宣布原版 syncthing-android 计划于 2024 年 12 月发布最后一版。公告范围仅限该客户端。选型时仍需单独核对所用分叉、版本与权限。",
+        "url": "https://forum.syncthing.net/t/discontinuing-syncthing-android/23002/1",
+        "date": "2024-10-20",
+        "version": "",
+        "tags": ["安卓", "客户端维护"],
+        "kind": "docs"
+      },
+      {
+        "title": "手机和电脑曾连续约一年同步工作区",
+        "text": "在安卓、Linux 和 Windows 工作区冲突的求助帖中，发帖人补充，此前同步整个库约一年都能顺利切换设备，打开同一篇笔记。近期变化原因未明。",
+        "url": "https://forum.obsidian.md/t/slow-app-load-times-and-workspace-sync-conflicts-when-using-syncthing/44853/3",
+        "date": "2022-10-18",
+        "version": "",
+        "tags": ["安卓", "笔记同步", "Obsidian", "工作区", "冲突", "持续使用", "遇到问题"],
+        "kind": "feedback"
+      },
+      {
+        "title": "另一名用户尝试排除配置目录后仍遇到笔记冲突",
+        "text": "同帖另一位使用者列出自己的排除规则，表示编辑库里的笔记仍会报告冲突，其他同步目录没有同样现象。规则是否生效、手机端版本及问题根因均待核对。",
+        "url": "https://forum.obsidian.md/t/slow-app-load-times-and-workspace-sync-conflicts-when-using-syncthing/44853/7",
+        "date": "2022-11-18",
+        "version": "",
+        "tags": ["笔记同步", "Obsidian", "冲突", "实际使用", "遇到问题"],
+        "kind": "feedback"
+      },
+      {
+        "title": "后续改用 Obsidian Sync，同步照片和音乐仍用 Syncthing",
+        "text": "同一讨论第 7 楼的使用者回访，表示不想继续排查，外出时也希望免去连回家庭服务器的步骤，于是把笔记迁到 Obsidian Sync。此次取舍仅针对笔记。",
+        "url": "https://forum.obsidian.md/t/slow-app-load-times-and-workspace-sync-conflicts-when-using-syncthing/44853/13",
+        "date": "2023-09-06",
+        "version": "",
+        "tags": ["笔记同步", "Obsidian", "放弃使用", "后续回访"],
+        "kind": "feedback"
+      },
+      {
+        "title": "常开设备中转数月，手机和笔记本可错时同步",
+        "text": "使用者在 Syncthing 和 Tailscale 组合中增加常开设备，手机先同步，笔记本稍后取回。作者提到安卓电池优化和排除工作区文件的设置。未注明手机使用哪个客户端。",
+        "url": "https://forum.obsidian.md/t/nextcloud-and-obsidian-on-mobile/69613/11",
+        "date": "2026-08-04",
+        "version": "",
+        "tags": ["安卓", "笔记同步", "Obsidian", "错时同步", "常开设备", "持续使用"],
+        "kind": "feedback"
+      }
+    ]
+  },
+  "foldersync": {
+    "name": "FolderSync",
+    "homepage": "https://foldersync.io/",
+    "summary": "在安卓端配对本地文件夹与网盘或服务器。可让手机和电脑通过已有存储交换 Obsidian 笔记。",
+    "aliases": ["Folder Sync", "文件夹同步"],
+    "path": "在安卓端用 FolderSync 对接 OneDrive，电脑端同步同一网盘目录",
+    "sources": [
+      {
+        "title": "文件夹配对、同步方向和后台任务",
+        "text": "官网列出安卓端可连接 OneDrive、Google Drive 和自建存储，支持配置单向或双向同步、过滤与定时任务。具体笔记库的冲突处理和附件完整性仍需核对。",
+        "url": "https://foldersync.io/",
+        "date": "",
+        "version": "",
+        "tags": ["安卓", "网盘", "后台同步", "双向同步"],
+        "kind": "docs"
+      },
+      {
+        "title": "安卓与 Windows 通过 OneDrive 双向同步，配置文件偶有冲突",
+        "text": "使用者在安卓手机上用 FolderSync 连接 OneDrive，同步到 Windows 10 等设备。其报告的少量冲突主要涉及 .obsidian 配置，当时未遇到笔记正文问题。",
+        "url": "https://forum.obsidian.md/t/meta-post-syncing-between-devices/20983/3",
+        "date": "2021-07-20",
+        "version": "",
+        "tags": ["安卓", "笔记同步", "Obsidian", "OneDrive", "双向同步", "冲突", "实际使用", "遇到问题"],
+        "kind": "feedback"
+      },
+      {
+        "title": "另一种搭配是安卓端连接 Windows 上的 FileZilla",
+        "text": "另一位使用者在 Windows 电脑运行 FileZilla FTP 服务，安卓手机用 FolderSync 同步 Obsidian 库，自述运行顺利。没有说明使用时长，也没有验证两端错时上线。",
+        "url": "https://forum.obsidian.md/t/meta-post-syncing-between-devices/20983/7",
+        "date": "2021-08-04",
+        "version": "",
+        "tags": ["安卓", "笔记同步", "Obsidian", "FTP", "实际使用"],
+        "kind": "feedback"
+      },
+      {
+        "title": "运行数月后报告附件目录内容丢失",
+        "text": "在 Google Drive 同步讨论中，一名安卓使用者称 FolderSync 起初数月正常，后来附件目录的内容全部丢失。本人怀疑有操作失误，未给出具体配置、复现或恢复结果。",
+        "url": "https://forum.obsidian.md/t/sync-mobile-app-through-google-drive-android-windows10/20891/21",
+        "date": "2023-01-22",
+        "version": "",
+        "tags": ["安卓", "笔记同步", "Obsidian", "附件", "持续使用", "遇到问题"],
+        "kind": "feedback"
+      }
+    ]
+  },
+  "remotely-save": {
+    "name": "Remotely Save",
+    "homepage": "https://github.com/remotely-save/remotely-save",
+    "summary": "Obsidian 社区插件，在安卓手机和电脑上将本地笔记与 WebDAV、S3 等远端存储同步。",
+    "aliases": ["RemotelySave", "Obsidian Remotely Save"],
+    "path": "安卓端和电脑端在 Obsidian 内通过 Remotely Save 连接同一存储后端",
+    "sources": [
+      {
+        "title": "插件的定时同步受 Obsidian 运行状态限制",
+        "text": "项目说明支持 WebDAV 和 S3 等服务。定时自动同步要求 Obsidian 处于前台，出错可能没有提示。默认跳过隐藏的配置目录，配置同步标为实验性功能。",
+        "url": "https://github.com/remotely-save/remotely-save#scheduled-auto-sync",
+        "date": "",
+        "version": "",
+        "tags": ["Obsidian", "WebDAV", "S3", "后台同步", "笔记同步"],
+        "kind": "docs"
+      },
+      {
+        "title": "Linux 批量整理六百多篇笔记后，安卓端拉取时退出",
+        "text": "使用者通过 Nextcloud WebDAV 在安卓手机和 Linux 电脑之间错时操作。电脑移动大量笔记并完成同步后，手机切换到增量拉取和删除模式时多次退出。原因未核实。",
+        "url": "https://forum.obsidian.md/t/remotely-save-can-i-rescue-my-situation-by-just/90369/1",
+        "date": "2024-10-23",
+        "version": "",
+        "tags": ["安卓", "笔记同步", "Obsidian", "WebDAV", "错时同步", "批量变更", "实际使用", "遇到问题"],
+        "kind": "feedback"
+      },
+      {
+        "title": "次日回访，改用空目录取回笔记、PDF 和其他附件",
+        "text": "同一讨论第 1 楼的使用者保留原目录，在安卓端用新目录从远端重新拉取，称笔记、图片和 PDF 已取回，重复同步未见差异。没有长期双向同步的后续记录。",
+        "url": "https://forum.obsidian.md/t/remotely-save-can-i-rescue-my-situation-by-just/90369/3",
+        "date": "2024-10-24",
+        "version": "",
+        "tags": ["安卓", "笔记同步", "Obsidian", "WebDAV", "附件", "恢复", "后续回访"],
+        "kind": "feedback"
+      },
+      {
+        "title": "S3 同步后空文件夹消失",
+        "text": "一名使用者在 Windows 10、Linux 和安卓手机用 S3 同步时遇到空目录被删除，暂时在目录中放入占位笔记。该帖描述的是空目录。",
+        "url": "https://forum.obsidian.md/t/remotely-save-big-update/79214/21",
+        "date": "2024-12-14",
+        "version": "",
+        "tags": ["安卓", "笔记同步", "Obsidian", "S3", "空目录", "实际使用", "遇到问题"],
+        "kind": "feedback"
+      },
+      {
+        "title": "S3 启用生成目录对象后，空目录可跨设备保留",
+        "text": "同一讨论第 21 楼的使用者次日回访，称修改 S3 生成目录对象的选项后，整理文件夹时未再遇到该现象。结论限于这次 S3 配置。",
+        "url": "https://forum.obsidian.md/t/remotely-save-big-update/79214/22",
+        "date": "2024-12-15",
+        "version": "",
+        "tags": ["安卓", "笔记同步", "Obsidian", "S3", "空目录", "后续回访"],
+        "kind": "feedback"
+      }
+    ]
+  }
+}

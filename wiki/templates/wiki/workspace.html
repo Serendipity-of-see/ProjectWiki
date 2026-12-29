@@ -21,6 +21,7 @@
     <h2>工作区</h2>
     {% if plugins.discovery %}
     <a {% if nav == 'explore' %}aria-current="page"{% endif %} href="/"><svg><use href="#i-explore"/></svg>探索软件</a>
+    {% if plugins.research %}<a href="{% url 'research' %}" {% if nav == 'research' %}aria-current="page"{% endif %}><svg><use href="#book"/></svg>需求调研</a>{% endif %}
     <a data-compare href="/?{% if selected %}{{ request.GET.urlencode }}{% else %}compare_mode=1{% endif %}"><svg><use href="#i-columns"/></svg>软件对比<span id="chosen">{{ selected|length }}</span></a>
     {% endif %}
     <a href="{% url 'mine' %}" {% if nav == 'mine' %}aria-current="page"{% endif %}><svg><use href="#i-edit"/></svg>我的贡献</a>
@@ -32,7 +33,7 @@
   </nav>
   <div class="rail-bottom">
     <button type="button" data-open="help"><svg><use href="#i-support"/></svg>使用指南</button>
-    <div class="build"><svg><use href="#i-database"/></svg>ProjectWiki <span>v0.6</span></div>
+    <div class="build"><svg><use href="#i-database"/></svg>ProjectWiki <span>v0.7</span></div>
   </div>
 </aside>
 <div class="scrim" hidden></div>
@@ -40,7 +41,7 @@
   <header class="mast">
     <button class="icon toggle-nav" aria-label="切换导航" aria-controls="navigation" aria-expanded="true"><svg><use href="#i-panels"/></svg></button>
     <div class="trail"><span>工作区</span><svg><use href="#i-right"/></svg>
-      {% if nav == 'plugins' %}插件管理{% elif nav == "mine" %}我的贡献{% elif nav == "queue" %}资料审核{% elif request.resolver_match.url_name == 'login' %}账号登录{% elif mode == 'basic' or request.GET.mode == 'basic' or not plugins.discovery %}基础词条{% elif software %}{{ software.name }}{% else %}探索软件{% endif %}
+      {% if nav == 'research' %}需求调研{% elif nav == 'plugins' %}插件管理{% elif nav == "mine" %}我的贡献{% elif nav == "queue" %}资料审核{% elif request.resolver_match.url_name == 'login' %}账号登录{% elif mode == 'basic' or request.GET.mode == 'basic' or not plugins.discovery %}基础词条{% elif software %}{{ software.name }}{% else %}探索软件{% endif %}
     </div>
     <div class="actions account-bar">
       <a class="mobile-plugin" href="{% url 'plugins' %}"><svg><use href="#i-puzzle"/></svg>插件管理</a>

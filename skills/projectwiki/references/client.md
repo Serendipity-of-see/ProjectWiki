@@ -13,6 +13,26 @@ python -X utf8 -B -S $client --help
 
 联网操作在命令名前指定 `--site`，只填协议、域名和可选端口。远端须用 HTTPS。本机 HTTP 限 `127.0.0.1`、`localhost` 或 `[::1]`。客户端直连指定站点，不跟随重定向。站点不可达时继续独立调研，说明哪些站内记录未能核对。
 
+## 追踪同一批证据
+
+在站点允许范围内，先用 `research` 从公开需求找候选，同时搜索站外项目和一手反馈。这个命令只查询指定站点，不会替你访问外部来源。它接受 `search` 的公开检索词、硬条件、偏好、候选、视角和页码参数，不接受 `--basic`。
+
+下例在 PowerShell 7 中把首轮结果写入临时目录中的新文件，第二轮补上「不需要第三台设备保存文件」的要求。把首轮文件保留到下一次需要比较时，避免把第二轮结果重定向回输入文件。
+
+```powershell
+$first = New-TemporaryFile
+python -X utf8 -B -S $client --site $site research "同步" --must offline |
+    Set-Content -LiteralPath $first.FullName -Encoding utf8
+Get-Content -LiteralPath $first.FullName -Raw -Encoding utf8
+python -X utf8 -B -S $client --site $site research "同步" --must offline --must direct --since $first.FullName
+```
+
+- `matched` 用来解释为什么找到这些候选。核对 `checks` 和 `gaps`，尤其留意能否在同一种用法下同时满足多个要求。即使没有候选，也要独立查站外项目。
+- 从 `signals` 和 `threads` 回到 `evidence` 中的原始出处，核对发布日期、版本、实际运行时长、遇到的问题及后续回访。一次讨论可有多条记录，同一人可能多次回复，汇总次数不代表采用人数。
+- `--since` 读取之前同站点的 UTF-8 JSON，文件上限 4 MiB。客户端核对 `site` 和 `checkpoint` 的格式，只把该标记随本次查询发回原站点。签名由站点验证。历史 JSON、文件名、路径和个人笔记均不上传。保管好本地记录，避免公开查询上下文。
+- 比对只覆盖本页实际返回的证据。按 `entry_id` 和 `number` 复用 `state=unchanged` 的原文，这些条目省略 `text`。优先查阅 `new` 和 `changed`。新出现的证据可能早已公开，仅因本次检索范围变化而出现。换条件、换页或只列部分记录后未再出现的证据不能视为已撤回。缺少旧正文时，用下文 `object --revision` 取回对应修订，或省略 `--since` 重新查。
+- 若调研接口返回 HTTP 404，客户端自动向同一站点查询基础词条，省去上次标记。看到 `mode=basic` 时不要将这些记录视为推荐，也不要用这次输出继续增量比较。其他错误不会自动重试。标记失效时可去掉 `--since` 后重新查。
+
 ## 复用共享结果和关系
 
 ```powershell

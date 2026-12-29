@@ -1,11 +1,14 @@
 """Optional real-browser acceptance test. Always uses Django's temporary test database."""
 
+import io
 import json
 import os
 import secrets
+from unittest.mock import patch
 
 from django.conf import settings
 from django.contrib.staticfiles.testing import StaticLiveServerTestCase
+from django.core.management import call_command
 from django.test import Client
 from playwright.sync_api import expect, sync_playwright
 
@@ -348,6 +351,39 @@ class HandoffBrowserTest(StaticLiveServerTestCase):
             expect(page.locator("main")).to_contain_text("每周三、周五开放")
             expect(page.locator("main")).to_contain_text("修订 2")
             self.pause(1200)
+
+    def test_research(self):
+        with patch("wiki.management.commands.load_research._require_demo"):
+            call_command("load_research", apply=True, stdout=io.StringIO())
+        with sync_playwright() as driver:
+            browser = driver.chromium.launch(channel="chrome", headless=True)
+            self.page = browser.new_page(viewport={"width": 1360, "height": 940})
+            self.page.set_default_timeout(4000)
+            self.research()
+            self.page.set_viewport_size({"width": 390, "height": 844})
+            self.page.reload()
+            self.assertLessEqual(self.page.evaluate("document.documentElement.scrollWidth"), 390)
+            self.click("清除对照")
+            expect(self.page.get_by_text("记住本页修订", exact=True)).to_be_visible()
+            browser.close()
+
+    def research(self):
+        self.go("/")
+        page = self.page
+        page.locator("nav").get_by_text("需求调研").click()
+        page.get_by_role("searchbox", name="描述需求").fill("安卓手机和电脑不同时在线怎么同步笔记")
+        self.click("查找候选")
+        for slug in ("foldersync", "remotely-save", "syncthing"):
+            expect(page.locator("#candidate-" + slug)).to_be_visible()
+        page.locator(".report .field-source summary").first.click()
+        page.locator(".report-tools").evaluate("el => el.scrollIntoView({block: 'start'})")
+        page.evaluate("window.scrollBy(0, -90)")
+        self.pause()
+        if self.capture:
+            page.screenshot(path=self.output / "research.png")
+        self.click("记住本页修订")
+        expect(page.get_by_text("没有新增或更正", exact=False)).to_be_visible()
+        self.pause()
 
     def test_two_sessions(self):
         errors = []

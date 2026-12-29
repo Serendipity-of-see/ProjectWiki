@@ -101,4 +101,83 @@ def references(data: Dataset, q: str) -> dict[str, int]:
     return _search(data, q, include_body=True, links=True)
 
 
-retrieve.api_version = names_only.api_version = references.api_version = 1
+# Query expansions describe subjects, not support for a feature or a specific setup.
+_TOPICS = (
+    ("安卓", "android"),
+    ("错时同步", "错时上线", "不同时在线", "不用同时在线", "不同时上线"),
+    ("同步笔记", "笔记同步"),
+    ("备份笔记", "笔记备份"),
+    ("同步",),
+    ("备份",),
+    ("附件",),
+)
+
+
+def _contains(text: str, phrase: str) -> bool:
+    """Allow adjacent Han characters, not partial matches inside Latin words."""
+    if len(phrase) < 2 or phrase not in text:
+        return False
+    if phrase.isascii():
+        return bool(re.search(r"(?<![a-z0-9])" + re.escape(phrase) + r"(?![a-z0-9])", text))
+    return True
+
+
+def _phrases(item: Product, query: str, terms: dict[str, Term]) -> tuple[str, ...]:
+    names = item.normalized_names
+    if query in names:
+        return (query,)
+    body = " ".join((*names, _body(item, terms)))
+    labels = set(names)
+    for source in item.sources:
+        labels.update(normalize(tag) for tag in source.tags)
+    for claim in item.claims:
+        if term := terms.get(claim.condition):
+            labels.update(normalize(label) for label in (term.label, *term.aliases))
+    hits = {word for word in labels if _contains(query, word)}
+    for topic in _TOPICS:
+        if any(_contains(body, word) for word in topic):
+            hits.update(word for word in topic if _contains(query, word))
+
+    # Keep ordinary full text alongside structured matches for unregistered vocabulary.
+    for token in re.findall(r"[a-z0-9_.-]+|[^\W_a-z0-9]+", query):
+        if len(token) >= 2 and _contains(body, token):
+            hits.add(token)
+    # A long label and its substring describe the same hint. Count each hint only once,
+    # regardless of how many records mention it.
+    selected = []
+    for word in sorted(hits, key=lambda w: (-len(w), query.index(w))):
+        if not any(word in prior for prior in selected):
+            selected.append(word)
+            if len(selected) == 6:
+                break
+    return tuple(sorted(selected, key=query.index))
+
+
+def matches(product: Product, q: str, terms: tuple[Term, ...]) -> tuple[str, ...]:
+    """Return matched phrases from the question, never positive/negative judgments."""
+    query = normalize(q)
+    if not query or "/" in query:
+        return ()
+    return _phrases(product, query, {term.key: term for term in terms})
+
+
+def needs(data: Dataset, q: str) -> dict[str, int]:
+    """Recall candidates from request-local public vocabulary without an external index."""
+    query = normalize(q)
+    if not query or "/" in query:
+        return references(data, q)
+    terms = {term.key: term for term in data.conditions}
+    scores = {}
+    for item in data.products:
+        hints = _phrases(item, query, terms)
+        if hints:
+            names = item.normalized_names
+            # Exact identity wins. A single broad alias should not outrank multiple topics.
+            scores[item.slug] = (
+                100 if query in names else 2 * len(hints) + any(h in names for h in hints)
+            )
+    return scores
+
+
+retrieve.api_version = names_only.api_version = references.api_version = needs.api_version = 1
+needs.matches = matches

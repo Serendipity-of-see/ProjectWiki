@@ -23,6 +23,7 @@
 </head>
 <body>
 <nav><b>ProjectWiki</b><a href="/">首页</a><a href="{% url 'entries' %}">基础词条</a>
+{% if plugins.research %}<a href="{% url 'research' %}">需求调研</a>{% endif %}
 <a href="{% url 'plugins' %}">插件管理</a>
 {% if user.is_authenticated %}
 <a href="{% url 'mine' %}">我的贡献</a>

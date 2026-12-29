@@ -55,6 +55,22 @@ class LocalSite(BaseHTTPRequestHandler):
             return
         if self.server.mode == "echo":
             response = {"error": auth}
+        elif self.path == "/api/v1/research":
+            if self.server.mode in ("missing", "refused"):
+                self.send_response(404 if self.server.mode == "missing" else 403)
+                self.end_headers()
+                return
+            response = {
+                "mode": "research",
+                "site": f"http://127.0.0.1:{self.server.server_port}",
+                "checkpoint": ".a_B-c:123",
+                "results": [],
+                "evidence": [],
+            }
+            if self.server.mode == "mismatch":
+                response["site"] = "https://example.org"
+            elif self.server.mode == "malformed":
+                response["evidence"] = None
         elif self.path.startswith("/api/v1/contributions"):
             request_id = json.loads(body)["request_id"] if body else self.path.rsplit("/", 1)[1]
             response = {
@@ -75,6 +91,8 @@ class LocalSite(BaseHTTPRequestHandler):
                 response["request_id"] = str(uuid4())
         else:
             response = {"results": [], "total": 0}
+            if self.server.mode == "missing":
+                response["mode"] = "basic"
         self.send_response(200)
         self.send_header("Content-Type", "application/json")
         self.end_headers()
@@ -158,6 +176,95 @@ class ClientTest(unittest.TestCase):
             self.calls[1], ("GET", f"/api/v1/objects/{object_id}?revision=1&mode=basic", None, b"")
         )
 
+    def test_checkpoint_compares_normalized_origins(self):
+        for origin, site in (
+            ("https://example.org:443", "https://example.org"),
+            ("http://localhost:80", "http://127.0.0.1"),
+        ):
+            data = {"site": origin, "checkpoint": "token"}
+            self.assertEqual(wiki.checkpoint(data, site), "token")
+            with self.assertRaises(wiki.ClientError):
+                wiki.checkpoint(data, site + ":123")
+
+    def test_research_sends_only_the_checkpoint_from_a_previous_result(self):
+        args = (
+            "research",
+            "笔记同步",
+            "--must",
+            "offline",
+            "--prefer",
+            "direct",
+            "--candidate",
+            "peer",
+            "--candidate",
+            "cloud",
+            "--preset",
+            "developer",
+            "--page",
+            2,
+        )
+        prior = json.loads(self.invoke(*args, tty=False))
+        self.assertEqual(self.calls[0][:3], ("POST", "/api/v1/research", None))
+        query = {
+            "q": "笔记同步",
+            "must": ["offline"],
+            "prefer": ["direct"],
+            "candidates": ["peer", "cloud"],
+            "preset": "developer",
+            "page": 2,
+        }
+        self.assertEqual(json.loads(self.calls[0][3]), query)
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "private.json"
+            prior["evidence"] = [{"text": self.token}]
+            path.write_text(json.dumps(prior), encoding="utf-8-sig")
+            self.invoke(*args, "--since", path, tty=False)
+        self.assertEqual(json.loads(self.calls[1][3]), {**query, "since": prior["checkpoint"]})
+        self.assertFalse(self.prompted)
+
+    def test_research_rejects_invalid_history_before_network_access(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "history.json"
+
+            def reject(raw):
+                path.write_bytes(raw)
+                self.invoke("research", "--since", path, expected=1)
+                self.assertFalse(self.calls)
+
+            reject(b"not JSON")
+            reject(b" " * wiki.MAX_RESPONSE + b"{}")
+            reject(json.dumps({"site": "https://example.org", "checkpoint": self.token}).encode())
+            for value in (None, [], "", "abc/def", "x\n", "x" * 3801, "ａ", "x=y", "x y"):
+                with self.subTest(value=value):
+                    reject(json.dumps({"site": self.site, "checkpoint": value}).encode())
+            with patch("sys.stderr", io.StringIO()):
+                for bad in (["--basic"], ["--page", "0"]):
+                    with self.assertRaises(SystemExit):
+                        wiki.parse_args(["--site", self.site, "research", *bad])
+
+    def test_missing_research_retries_basic_without_sending_history_again(self):
+        self.server.mode = "missing"
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "history.json"
+            path.write_text(
+                json.dumps({"site": self.site, "checkpoint": "prior"}), encoding="utf-8"
+            )
+            output = self.invoke("research", "同步", "--must", "offline", "--since", path)
+        self.assertEqual(json.loads(output)["mode"], "basic")
+        self.assertEqual(len(self.calls), 2)
+        self.assertEqual(self.calls[1][:3], ("POST", "/api/v1/search", None))
+        first = json.loads(self.calls[0][3])
+        self.assertEqual(first.pop("since"), "prior")
+        self.assertEqual(json.loads(self.calls[1][3]), {**first, "mode": "basic"})
+
+    def test_other_research_failures_do_not_trigger_search(self):
+        for mode in ("refused", "mismatch", "malformed", "redirect"):
+            with self.subTest(mode=mode):
+                self.calls.clear()
+                self.server.mode = mode
+                self.invoke("research", expected=1)
+                self.assertEqual(len(self.calls), 1)
+
     def test_preview_is_local_and_does_not_require_a_token(self):
         result = self.invoke("preview", EXAMPLE, tty=False)
         self.assertIn(self.site, result)
@@ -215,6 +322,7 @@ class ClientTest(unittest.TestCase):
             self.assertIn("S31", out.getvalue())
             for action in (
                 ["search"],
+                ["research"],
                 ["object", str(uuid4())],
                 ["submit", str(EXAMPLE)],
                 ["receipt", str(uuid4())],
