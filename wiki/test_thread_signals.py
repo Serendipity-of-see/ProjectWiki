@@ -22,6 +22,11 @@ class ThreadSignalTests(TestCase):
             ("我使用这个软件两年了，最近突然无法同步。", "持续使用"),
             ("I stopped using this due to crashes.", "放弃使用"),
             ("我已经放弃使用了。", "放弃使用"),
+            ("我用了三个月，因为经常出现错误，不再使用。", "放弃使用"),
+            (
+                'I stopped using the app because of crashes. <!-- generated -->\nLog: "error"',
+                "放弃使用",
+            ),
             ("I used it for a year. I no longer use it.", "放弃使用"),
         ]:
             with self.subTest(text=text):

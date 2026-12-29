@@ -100,6 +100,7 @@ _BUILTINS = {
     "external": "wiki.external",
     "workspace": "wiki.workspace",
 }
+PROJECTWIKI_THREAD_RANKING = os.getenv("PROJECTWIKI_THREAD_RANKING", "wiki.thread_ranking.rank")
 PROJECTWIKI_THREAD_SIGNALS = os.getenv(
     "PROJECTWIKI_THREAD_SIGNALS", "wiki.thread_signals.summarize"
 )

@@ -15,7 +15,7 @@ from django.utils.module_loading import import_string
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_http_methods
 
-from . import children, collection, intake, runtime
+from . import children, collection, intake, runtime, scouting
 from .import_contract import checked
 
 logger = logging.getLogger(__name__)
@@ -171,6 +171,29 @@ def _preview(request, context, parent, adapter, discovery):
     return render(request, "wiki/imports.html", context, status=409 if posting else 200)
 
 
+def _configure_source(data, key, adapter, action):
+    if action in {"pause", "resume", "set", "clear"}:
+        targets = [s.strip() for s in data.get("targets", "").splitlines() if s.strip()]
+        collection.configure(key, adapter, action, targets, browser=True)
+        return "清单已更新。已有快照和公开词条未改变。"
+    if action == "scout_save":
+        limit = data.get("limit", "3")
+        if limit not in ("1", "2", "3", "4", "5") or data.get("discussions") not in (None, "on"):
+            raise ValueError("请检查讨论范围，每轮最多采集 1 至 5 条讨论。")
+        scouting.configure(
+            key,
+            adapter,
+            action,
+            project=data.get("project", "").strip(),
+            query=data.get("query", "").strip(),
+            discussions="discussions" in data,
+            limit=int(limit),
+        )
+    else:
+        scouting.configure(key, adapter, action)
+    return "自动发现设置已更新。尚未联网或提交资料。"
+
+
 @never_cache
 @login_required
 @require_http_methods(["GET", "POST"])
@@ -188,23 +211,29 @@ def sources(request):
         key = data.get("source")
         adapter = adapters.get(key)
         action = data.get("action")
+        scout = action in {"scout_save", "scout_pause", "scout_resume", "scout_clear"}
+        allowed = {"csrfmiddlewaretoken", "source", "action"}
+        if action == "scout_save":
+            allowed.update({"project", "query", "discussions", "limit"})
+        elif not scout:
+            allowed.add("targets")
         if (
             request.FILES
-            or data.keys() - {"csrfmiddlewaretoken", "source", "action", "targets"}
+            or data.keys() - allowed
             or any(len(values) != 1 for _, values in data.lists())
-            or action not in {"pause", "resume", "set", "clear"}
+            or (not scout and action not in {"pause", "resume", "set", "clear"})
             or not callable(getattr(adapter, "refresh", None))
+            or (scout and not scouting.supported(adapter))
         ):
             return HttpResponseBadRequest("请选择可用的采集来源。")
-        targets = [s.strip() for s in data.get("targets", "").splitlines() if s.strip()]
         try:
-            collection.configure(key, adapter, action, targets, browser=True)
+            message = _configure_source(data, key, adapter, action)
         except ValueError as exc:
             messages.error(request, str(exc))
         except OSError:
-            messages.error(request, "清单保存失败，请检查本地目录。")
+            messages.error(request, "设置保存失败，请检查本地目录。")
         else:
-            messages.success(request, "清单已更新。已有快照和公开词条未改变。")
+            messages.success(request, message)
         return redirect("sources")
 
     cards = []
@@ -229,5 +258,10 @@ def sources(request):
                 )
         except (OSError, ValueError, KeyError, TypeError):
             card["failed"] = True
+        if admin and card["can_refresh"] and scouting.supported(adapter):
+            try:
+                card.update(can_scout=True, scout=scouting.dashboard(key, adapter))
+            except (OSError, ValueError, KeyError, TypeError):
+                card["scout_failed"] = True
         cards.append(card)
     return render(request, "wiki/sources.html", {"nav": "sources", "cards": cards, "manage": admin})

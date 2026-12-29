@@ -417,7 +417,14 @@ class HandoffBrowserTest(StaticLiveServerTestCase):
             )
             self.click("保存清单")
             expect(page.locator("main")).to_contain_text("1 个采集目标")
+            page.locator('input[name="project"]').fill("remotely-save/remotely-save")
+            page.locator('input[name="query"]').fill("WebDAV")
+            self.click("保存发现条件")
+            expect(page.locator("main")).to_contain_text("discover_external github")
             self.save("sources")
+            page.set_viewport_size({"width": 390, "height": 844})
+            self.assertLessEqual(page.evaluate("document.documentElement.scrollWidth"), 390)
+            page.set_viewport_size({"width": 1360, "height": 940})
             self.role("writer")
             (Path(root) / "external-github.json").write_text(
                 json.dumps(discussion()), encoding="utf8"

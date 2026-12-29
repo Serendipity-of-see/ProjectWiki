@@ -10,6 +10,7 @@ from urllib.request import HTTPRedirectHandler, Request, build_opener
 
 from . import github_comments
 from .import_contract import MAX_BYTES, snapshot_file
+from .inputs import source_identity
 from .thread_meta import metadata
 
 SOURCE_API = 1
@@ -29,6 +30,41 @@ class _Targets:
 
 def snapshot():
     return snapshot_file("github")
+
+
+def validate_discovery(project, query):
+    from .github_search import validate
+
+    validate(project, query)
+
+
+def discover_threads(project, query, *, discussions=False):
+    from .github_search import search
+
+    return search(project, query, discussions=discussions)
+
+
+def discovery_target(project, candidate, previous):
+    """Bind the result to the requested repository and keep curated Issue annotations."""
+    target = candidate["target"]
+    match = _TARGET.fullmatch(target)
+    if (
+        not match
+        or match[1].lower() != project.lower()
+        or match[3]
+        or match[4]
+        or not (match[5] or match[6])
+        or list(complete_threads([target])) != [source_identity(candidate["url"])]
+    ):
+        raise ValueError("搜索结果与采集目标不一致。")
+    if match[5] and previous:
+        version = previous.get("version", "")
+        suffix = f"@{version}" if version else ""
+        if previous.get("source_type") == "feedback":
+            suffix += ":feedback"
+        target = f"{project}#{match[2]}{suffix}:comments"
+        validate_targets([target])
+    return target
 
 
 class _NoRedirect(HTTPRedirectHandler):

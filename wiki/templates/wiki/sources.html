@@ -3,7 +3,7 @@
 {% block main %}
 <section class="panel block">
   <div class="row"><h1>数据源管理</h1><a href="{% url 'plugins' %}">管理来源适配器</a></div>
-  <p>清单供站点维护者按需执行。保存时不会联网，也不会自动定时采集。暂停仅影响清单执行。</p>
+  <p>站点维护者按需执行采集。保存时不会联网，也不会自动定时采集。手动清单和自动发现可分别暂停。</p>
   <p class="muted">最近 10 次采集与上次快照比较，按项目主页和资料分别计数。进入数据导入可核对与公开词条的差异。</p>
 </section>
 {% for card in cards %}
@@ -31,6 +31,52 @@
     {% for run in card.history %}
       <p>{{ run.time }} · {{ run.mode }} · {% if run.ok %}新增 {{ run.added }}，变化 {{ run.changed }}，未变 {{ run.unchanged }}，移出 {{ run.removed }}，条件请求复用 {{ run.reused }}{% else %}采集失败，原快照保留{% endif %}</p>
     {% empty %}<p class="muted">暂无采集记录。</p>{% endfor %}
+  {% endif %}
+  {% if card.scout_failed %}<p role="alert">无法读取自动发现设置或结果，请检查站点文件。</p>{% endif %}
+  {% if manage and card.can_scout %}
+    <h3>自动发现讨论</h3>
+    <p>按调研关键词查找使用经历、放弃原因和长期反馈。跳过近期已完整采集且无更新的讨论。</p>
+    <p class="muted">执行时会将项目和关键词发送到外部平台，请勿填写隐私信息或凭证。</p>
+    <form method="post" class="editor">
+      {% csrf_token %}<input type="hidden" name="source" value="{{ card.key }}">
+      <div class="actions flow" style="flex-wrap:wrap">
+        <label>项目<input required name="project" value="{{ card.scout.project }}" placeholder="remotely-save/remotely-save"></label>
+        <label>调研关键词<input required name="query" value="{{ card.scout.query }}" placeholder="WebDAV"></label>
+        <label>每轮最多尝试采集的讨论数<input required type="number" name="limit" min="1" max="5" value="{{ card.scout.limit|default:3 }}"></label>
+      </div>
+      {% if card.key == "github" %}
+        <p><label><input type="checkbox" name="discussions" {% if card.scout.discussions %}checked{% endif %}>同时搜索 GitHub Discussions（需站点配置凭证）</label></p>
+      {% endif %}
+      <button class="primary" name="action" value="scout_save">保存发现条件</button>
+    </form>
+    {% if card.scout %}
+      <form method="post" class="actions flow">
+        {% csrf_token %}<input type="hidden" name="source" value="{{ card.key }}">
+        {% if card.scout.paused %}<strong>已暂停</strong><button name="action" value="scout_resume">恢复自动发现</button>
+        {% else %}<button name="action" value="scout_pause">暂停自动发现</button>{% endif %}
+        <details><summary>移除发现条件</summary><button name="action" value="scout_clear">确认移除发现条件</button></details>
+      </form>
+      <p>站点执行命令 <code>uv run python manage.py discover_external {{ card.key }}</code></p>
+      {% with report=card.scout.report %}
+        {% if report %}
+          <h4>最近发现 · {{ report.time }}</h4>
+          <p class="muted">排序理由仅供筛选。核对原文后仍需单独送审。</p>
+          {% for warning in report.warnings %}<p role="alert">{{ warning }}</p>{% endfor %}
+          <ol>
+          {% for item in report.items %}
+            <li>
+              <strong>{{ item.title }}</strong> · {{ item.status }}
+              <p>{{ item.reasons|join:" · " }}</p>
+              {% if item.url|slice:":8" == "https://" %}
+                <a href="{{ item.url }}" target="_blank" rel="noreferrer">查看原文</a>
+                {% if item.collected %} · <a href="{% url 'imports' %}?source={{ card.key }}&amp;thread={{ item.url|urlencode }}">核对同一讨论</a>{% endif %}
+              {% endif %}
+            </li>
+          {% empty %}<li>本轮没有候选讨论。</li>{% endfor %}
+          </ol>
+        {% else %}<p class="muted">暂无发现结果。</p>{% endif %}
+      {% endwith %}
+    {% endif %}
   {% endif %}
 </section>
 {% empty %}<p>暂无启用的来源。</p>{% endfor %}

@@ -21,7 +21,7 @@ logger = logging.getLogger(__name__)
 def _path(key, kind):
     if not KEY.fullmatch(key):
         raise ValueError("无效来源")
-    scope = "demo-" if settings.DEMO and kind in {"plan", "collection"} else ""
+    scope = "demo-" if settings.DEMO and kind in {"plan", "collection", "scout"} else ""
     return settings.LOCAL / f"{scope}{kind}-{key}.json"
 
 
@@ -134,69 +134,92 @@ def _event(mode, **fields):
 def refresh(key, adapter, inputs, *, incremental=False, dry_run=False):
     """Commit the snapshot before its optional cache. A mismatched cache is never reused."""
     with exclusive(key):
-        if not inputs:
-            saved = plan(key)
-            if saved["paused"] or not saved["targets"] or saved.get("provider") != adapter.__name__:
-                raise ValueError("采集清单未配置、已暂停或适配器已更换。")
-            inputs = saved["targets"]
-            incremental = True
-        mode = "增量" if incremental else "替换"
-        path = _path(key, "external")
-        cache = status(key)
-        history = cache["history"][:9]
-        try:
-            if incremental:
-                try:
-                    original = adapter.snapshot()
-                except FileNotFoundError:
-                    if path.exists():
-                        raise
-                    original = []
-                previous = [] if original == [] and not path.exists() else checked(original)
-            else:
-                try:
-                    previous = checked(read_json(path)) if path.exists() else []
-                except (KeyError, TypeError, ValueError):
-                    # Explicit replacement can repair a corrupt snapshot.
-                    previous = []
-            validators = {}
-            reused = 0
-            collect = getattr(adapter, "collect", None)
-            if incremental and callable(collect):
-                if cache.get("provider") == adapter.__name__ and cache.get("digest") == _digest(
-                    previous
-                ):
-                    validators = cache.get("validators", {})
-                batch, validators, reused = collect(inputs, previous, validators)
-            else:
-                batch = adapter.refresh(inputs)
-            complete = getattr(adapter, "complete_threads", None)
-            scopes = complete(inputs) if incremental and callable(complete) else ()
-            rows, counts = reconcile(
-                previous, checked(batch), replace=not incremental, complete_threads=scopes
-            )
-            rows = checked(rows)
-            content = _encode(rows)
-            event = _event(mode, ok=True, reused=reused, **counts)
-            state = _encode(
-                {
-                    "history": [event, *history],
-                    "validators": validators,
-                    "digest": _digest(rows),
-                    "provider": adapter.__name__,
-                }
-            )
-            if not dry_run and (not path.exists() or rows != previous):
-                _write(path, content)
-        except Exception:
-            if not dry_run:
-                # Never persist exception details, credentials or local input paths.
-                cache["history"] = [_event(mode, ok=False), *history]
-                _write(_path(key, "collection"), _encode(cache))
+        return refresh_locked(key, adapter, inputs, incremental=incremental, dry_run=dry_run)
+
+
+def thread_checks(adapter, cache, rows):
+    """Trust prior complete reads only while the adapter and actual snapshot match."""
+    if cache.get("provider") == adapter.__name__ and cache.get("digest") == _digest(rows):
+        checks = cache.get("thread_checks")
+        if isinstance(checks, dict):
+            return dict(checks)
+    return {}
+
+
+def current_snapshot(key, adapter):
+    path = _path(key, "external")
+    try:
+        original = adapter.snapshot()
+    except FileNotFoundError:
+        if path.exists():
             raise
-        if not dry_run:
+        original = []
+    return [] if original == [] and not path.exists() else checked(original)
+
+
+def refresh_locked(key, adapter, inputs, *, incremental, dry_run=False):
+    """Caller holds exclusive(key), including during automatic discovery."""
+    if not inputs:
+        saved = plan(key)
+        if saved["paused"] or not saved["targets"] or saved.get("provider") != adapter.__name__:
+            raise ValueError("采集清单未配置、已暂停或适配器已更换。")
+        inputs = saved["targets"]
+        incremental = True
+    mode = "增量" if incremental else "替换"
+    path = _path(key, "external")
+    cache = status(key)
+    history = cache["history"][:9]
+    try:
+        if incremental:
+            previous = current_snapshot(key, adapter)
+        else:
             try:
-                _write(_path(key, "collection"), state)
-            except OSError:
-                logger.warning("快照已保存，采集统计和缓存写入失败。", exc_info=True)
-        return event
+                previous = checked(read_json(path)) if path.exists() else []
+            except (KeyError, TypeError, ValueError):
+                # Explicit replacement can repair a corrupt snapshot.
+                previous = []
+        validators = {}
+        reused = 0
+        collect = getattr(adapter, "collect", None)
+        if incremental and callable(collect):
+            if cache.get("provider") == adapter.__name__ and cache.get("digest") == _digest(
+                previous
+            ):
+                validators = cache.get("validators", {})
+            batch, validators, reused = collect(inputs, previous, validators)
+        else:
+            batch = adapter.refresh(inputs)
+        complete = getattr(adapter, "complete_threads", None)
+        scopes = list(complete(inputs)) if callable(complete) else []
+        rows, counts = reconcile(
+            previous, checked(batch), replace=not incremental, complete_threads=scopes
+        )
+        rows = checked(rows)
+        content = _encode(rows)
+        event = _event(mode, ok=True, reused=reused, **counts)
+        checks = thread_checks(adapter, cache, previous) if incremental else {}
+        for scope in scopes:
+            checks[scope] = event["time"]
+        state = _encode(
+            {
+                "history": [event, *history],
+                "validators": validators,
+                "digest": _digest(rows),
+                "provider": adapter.__name__,
+                "thread_checks": checks,
+            }
+        )
+        if not dry_run and (not path.exists() or rows != previous):
+            _write(path, content)
+    except Exception:
+        if not dry_run:
+            # Never persist exception details, credentials or local input paths.
+            cache["history"] = [_event(mode, ok=False), *history]
+            _write(_path(key, "collection"), _encode(cache))
+        raise
+    if not dry_run:
+        try:
+            _write(_path(key, "collection"), state)
+        except OSError:
+            logger.warning("快照已保存，采集统计和缓存写入失败。", exc_info=True)
+    return event

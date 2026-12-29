@@ -24,6 +24,7 @@ _UNCERTAIN = re.compile(
     r"如果|要是|打算|计划|准备|想要|没有|还没|并非|能否|是否|用不了|不能用|[?？]"
 )
 _SENTENCE = re.compile(r"(?<=[.!?。！？])\s*")
+_CAUSE = re.compile(r"\b(?:because|due to|owing to|as a result of)\b|因为|由于|原因是")
 
 
 def _statements(text):
@@ -46,11 +47,17 @@ def _statements(text):
         if quoted or line.startswith(("    ", "\t")):
             continue
         for sentence in _SENTENCE.split(stripped):
-            if sentence and not _UNCERTAIN.search(sentence):
+            # Negation in the explanation can be the reason for stopping use.
+            claim = _CAUSE.split(sentence, 1)[0] if _STOP.match(sentence) else sentence
+            if sentence and not _UNCERTAIN.search(claim) and not sentence.endswith(("?", "？")):
                 yield sentence
 
 
-def _signal(text):
+def usage_signal(text):
+    """Identify a reading cue in a single statement, independent of its author."""
+    text = text.casefold().replace("’", "'")
+    text = re.sub(r"<!--.*?-->", " ", text, flags=re.DOTALL)
+    text = re.sub(r'"[^"]*"|“[^”]*”|「[^」]*」', " ", text)
     if any(marker in text for marker in ("<blockquote", "<pre", "<!--", "“", '"', "「")):
         return None
     result = None
@@ -58,6 +65,11 @@ def _signal(text):
         if _STOP.match(sentence):
             return "放弃使用"
         if match := _USE.match(sentence):
+            if sentence.startswith("我") and re.search(
+                r"[，,；;]\s*(?:我)?(?:已|已经|最终|现在)?(?:不再使用|放弃使用|停用|停止使用)",
+                sentence,
+            ):
+                return "放弃使用"
             # Do not attach a duration in a later clause to the act of using the product.
             clause = re.split(
                 r"[,;，；]|\b(?:but|and|because|with|issue|bug|error|problem)\b|但是|问题|故障|报错",
@@ -66,7 +78,7 @@ def _signal(text):
             if _DURATION.search(clause, match.end(), match.end() + 90):
                 result = "持续使用"
             elif not result:
-                result = "后续回访"
+                result = "实际使用"
     return result
 
 
@@ -78,7 +90,7 @@ def summarize(records):
         if thread.get("role") != "participant" or not thread.get("author"):
             continue
         text = record["text"].casefold().replace("’", "'")
-        if label := _signal(text):
+        if label := usage_signal(text):
             identity = re.sub(r"[\W_]+", "", text)
             groups[thread["author"]].append(
                 (record.get("published_at") or "", record["url"], label, identity)
@@ -104,6 +116,7 @@ def summarize(records):
             elif label == "放弃使用":
                 reason = "自述停止使用，请核对所指产品和原因。"
             elif related:
+                label = "后续回访"
                 reason = "同一账号跨日提到使用，不能据此断定持续使用。"
             else:
                 continue
