@@ -100,6 +100,9 @@ _BUILTINS = {
     "external": "wiki.external",
     "workspace": "wiki.workspace",
 }
+PROJECTWIKI_THREAD_SIGNALS = os.getenv(
+    "PROJECTWIKI_THREAD_SIGNALS", "wiki.thread_signals.summarize"
+)
 PROJECTWIKI_EXTERNAL_SOURCES = {
     "github": "wiki.external_github",
     "catalog": "wiki.external_catalog",

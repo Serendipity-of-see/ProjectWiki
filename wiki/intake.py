@@ -19,6 +19,9 @@ class IntakeError(Exception):
     """A user-facing import error. Never expose private revisions or owner information."""
 
 
+FEEDBACK_LABELS = ("实际使用", "持续使用", "放弃使用", "后续回访", "遇到问题")
+
+
 def _owners(discovery):
     homes = defaultdict(set)
     if legacy_adapter(discovery):
@@ -56,8 +59,9 @@ def _materials(rows, discovery):
                     source_type=record.get("source_type", "docs"),
                     tags=record.get("tags", []),
                 )
-            raw = json.dumps([home, item], sort_keys=True, separators=(",", ":"))
-            yield hashlib.sha256(raw.encode()).hexdigest(), item
+            thread = record.get("thread")
+            raw = json.dumps([home, item, thread], sort_keys=True, separators=(",", ":"))
+            yield hashlib.sha256(raw.encode()).hexdigest(), item, thread
 
 
 def _reserved(identities, detect_updates):
@@ -124,6 +128,14 @@ def _compare(info, item, entry, rejected_content):
         or any(rev.status == "pending" for rev in entry.history)
     ):
         return
+    if (
+        software
+        and info.get("thread")
+        and item["source_type"] == "docs"
+        and current.attributes.get("source_type") == "feedback"
+    ):
+        # A prior reviewer may have classified this comment as first-hand feedback.
+        item["source_type"] = "feedback"
     if software and (
         current.attributes.keys() != {"source_type", "tags"}
         or current.attributes["source_type"] != item["source_type"]
@@ -177,8 +189,10 @@ def _compare(info, item, entry, rejected_content):
 def _plan(rows, discovery, detect_updates):
     items = []
     seen = set()
-    for key, item in _materials(rows, discovery):
+    for key, item, thread in _materials(rows, discovery):
         preview = {"software": "", "source_type": "core.source", "tags": [], **item, "key": key}
+        if thread:
+            preview["thread"] = {k: thread[k] for k in ("url", "role", "kind")}
         adapter = legacy_adapter(discovery) if item.get("software") else None
         try:
             if adapter:
@@ -207,6 +221,17 @@ def _plan(rows, discovery, detect_updates):
             preview.update(status="blocked", reason="已有记录或不可导入，请核对出处。")
             if first and reserved[identity]:
                 _compare(preview, item, reserved[identity], rejected_content.get(identity, ()))
+        if (
+            (
+                preview["status"] == "new"
+                or (preview["status"] == "changed" and preview["source_type"] == "feedback")
+            )
+            and preview["software"]
+            and preview.get("thread")
+            and preview["thread"]["role"] == "participant"
+            and preview["source_type"] in ("docs", "feedback")
+        ):
+            preview["feedback_options"] = FEEDBACK_LABELS
         yield preview, item
 
 
@@ -215,7 +240,7 @@ def preview(rows, discovery=True, *, detect_updates=False):
     return [info for info, _ in _plan(rows, discovery, detect_updates)]
 
 
-def submit(user, rows, keys, discovery=True, *, detect_updates=False):
+def submit(user, rows, keys, discovery=True, *, detect_updates=False, labels=None):
     """Rebuild the selection inside the site's IMMEDIATE transaction and submit once."""
     if (
         not isinstance(keys, (list, tuple))
@@ -225,13 +250,24 @@ def submit(user, rows, keys, discovery=True, *, detect_updates=False):
     ):
         raise IntakeError("请勾选 1 至 10 条不重复的资料或更正。")
     conflict = "资料或归属已变化，请刷新预览后重新选择。"
+    labels = labels or {}
+    if not isinstance(labels, dict) or labels.keys() - set(keys):
+        raise IntakeError(conflict)
     try:
         with transaction.atomic():
-            available = {
-                info["key"]: item
-                for info, item in _plan(rows, discovery, detect_updates)
-                if info["status"] in {"new", "changed"}
-            }
+            available = {}
+            for info, item in _plan(rows, discovery, detect_updates):
+                key = info["key"]
+                if key not in keys or info["status"] not in {"new", "changed"}:
+                    continue
+                if key in labels:
+                    if labels[key] not in info.get("feedback_options", ()):
+                        raise IntakeError(conflict)
+                    item["source_type"] = "feedback"
+                    item["tags"] = sorted(
+                        set(item["tags"]).difference(FEEDBACK_LABELS) | {labels[key]}
+                    )
+                available[key] = item
             if not set(keys) <= available.keys():
                 raise IntakeError(conflict)
             receipt = workflow.submit(

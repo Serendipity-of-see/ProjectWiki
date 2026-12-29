@@ -9,7 +9,7 @@ from wiki.collection import refresh
 class Command(BaseCommand):
     help = (
         "无输入时增量执行已保存的清单。直接提供输入时沿用完整替换，追加请用 --incremental。"
-        "github 接收 owner/repo、owner/repo#编号@版本，一手使用经历追加 :feedback。"
+        "github 接收 owner/repo、owner/repo#编号[@版本][:feedback][:comments] 或 owner/repo!讨论编号。"
     )
 
     def add_arguments(self, parser):

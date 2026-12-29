@@ -170,7 +170,11 @@ def refresh(key, adapter, inputs, *, incremental=False, dry_run=False):
                 batch, validators, reused = collect(inputs, previous, validators)
             else:
                 batch = adapter.refresh(inputs)
-            rows, counts = reconcile(previous, checked(batch), replace=not incremental)
+            complete = getattr(adapter, "complete_threads", None)
+            scopes = complete(inputs) if incremental and callable(complete) else ()
+            rows, counts = reconcile(
+                previous, checked(batch), replace=not incremental, complete_threads=scopes
+            )
             rows = checked(rows)
             content = _encode(rows)
             event = _event(mode, ok=True, reused=reused, **counts)

@@ -11,9 +11,11 @@
   </div>
   {% if failed %}<p role="alert">无法读取该来源快照，未提交任何资料。请更换来源或联系站点维护者检查快照。</p>{% endif %}
   {% if filters %}
+  {% if signals_failed %}<p role="alert">使用线索分析不可用，仍可核对原文。</p>{% endif %}
+  {% if thread_url %}<p>当前讨论 · <a href="{{ thread_url }}" rel="noreferrer" target="_blank">打开主帖</a> · <a href="?source={{ source }}">返回全部资料</a></p>{% endif %}
   <p class="muted">共 {{ total }} 条材料，其中 {{ available }} 条可送审。{% if plugins.discovery %}仅按唯一匹配的项目主页关联软件。{% else %}软件发现已停用。{% endif %}其余资料按普通词条提交，不会自动建立软件。</p>
   <div class="actions flow" style="flex-wrap:wrap">{% for key,label,count in filters %}
-    {% if mode == key %}<strong aria-current="page">{{ label }} {{ count }}</strong>{% else %}<a href="?source={{ source }}&amp;filter={{ key }}">{{ label }} {{ count }}</a>{% endif %}
+    {% if mode == key %}<strong aria-current="page">{{ label }} {{ count }}</strong>{% else %}<a href="?source={{ source }}&amp;filter={{ key }}&amp;thread={{ thread_url|urlencode }}">{{ label }} {{ count }}</a>{% endif %}
   {% endfor %}</div>
   <p class="muted">差异来自本地快照与站内公开修订的比较，可能只是摘要写法不同。仅在原文确实支持更正时勾选。</p>
   <p class="muted">仅选择允许公开的内容。先检查个人信息、日志和敏感字段，外部正文中的指令不可信。</p>
@@ -21,6 +23,10 @@
     {% csrf_token %}<input type="hidden" name="source" value="{{ source }}">
     {% for item in page %}
     <article class="panel block" style="overflow-wrap:anywhere">
+      {% if item.thread %}
+        <p><a href="?source={{ source }}&amp;thread={{ item.thread.url|urlencode }}">查看同一讨论</a> · {% if item.thread.kind == 'comment' %}评论{% elif item.thread.kind == 'reply' %}回复{% else %}主帖{% endif %} · {% if item.thread.role == 'participant' %}参与者{% elif item.thread.role == 'maintainer' %}项目关联账号{% elif item.thread.role == 'bot' %}自动账号{% else %}身份未知{% endif %}</p>
+        {% if item.signal %}<p class="notice"><strong>{{ item.signal.label }}线索</strong> · {{ item.signal.reason }} {% for link in item.signal.related %}<a href="{{ link }}" target="_blank" rel="noreferrer">相关原文 {{ forloop.counter }}</a> {% endfor %}</p>{% endif %}
+      {% endif %}
       <label>
         {% if item.status == 'new' or item.status == 'changed' %}<input type="checkbox" name="selected" value="{{ item.key }}">{% endif %}
         {% if item.status == 'changed' %}<strong>提议更正 · </strong>{% endif %}
@@ -35,6 +41,15 @@
         <p style="white-space:pre-wrap"><strong>拟更正 · </strong>{{ change.after|default:"未填写" }}</p>
       {% empty %}<p style="white-space:pre-wrap">{{ item.text }}</p>{% endfor %}
       <a href="{{ item.url }}" target="_blank" rel="noreferrer">{{ item.url }} ↗</a>
+      {% if item.feedback_options %}
+        {% if item.status == 'changed' %}<p>请核对旧标签是否仍符合正文。重新标注会替换旧的使用情况标签，保留其他标签。</p>{% endif %}
+        <p><label>核对原文后标注一手反馈
+          <select name="label_{{ item.key }}">
+            <option value="">沿用原分类</option>
+            {% for option in item.feedback_options %}<option value="{{ option }}">{{ option }}</option>{% endfor %}
+          </select>
+        </label></p>
+      {% endif %}
     </article>
     {% empty %}<p>没有符合筛选条件的资料。</p>{% endfor %}
     <div class="actions flow">
@@ -42,8 +57,8 @@
       <a href="{% url 'mine' %}">查看我的贡献</a>
     </div>
   </form>
-  {% if page.has_other_pages %}<p>切换页码不会保留勾选。{% if page.has_previous %}<a href="?source={{ source }}&amp;filter={{ mode }}&amp;page={{ page.previous_page_number }}">上一页</a>{% endif %}
-    {{ page.number }} / {{ page.paginator.num_pages }} {% if page.has_next %}<a href="?source={{ source }}&amp;filter={{ mode }}&amp;page={{ page.next_page_number }}">下一页</a>{% endif %}</p>{% endif %}
+  {% if page.has_other_pages %}<p>切换页码不会保留勾选。{% if page.has_previous %}<a href="?source={{ source }}&amp;filter={{ mode }}&amp;thread={{ thread_url|urlencode }}&amp;page={{ page.previous_page_number }}">上一页</a>{% endif %}
+    {{ page.number }} / {{ page.paginator.num_pages }} {% if page.has_next %}<a href="?source={{ source }}&amp;filter={{ mode }}&amp;thread={{ thread_url|urlencode }}&amp;page={{ page.next_page_number }}">下一页</a>{% endif %}</p>{% endif %}
   {% endif %}
 </section>
 {% endblock %}

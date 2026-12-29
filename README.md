@@ -2,11 +2,11 @@
 
 做新工具前，先查已有软件、插件和组合用法能解决多少问题。ProjectWiki 共享可追溯的词条。默认插件把这些词条组织成软件目录，按条件比较，帮助下一位使用者只补查会改变选择的证据。
 
-**v0.10 本地演示** · [数据源管理与增量采集](42-数据源管理与增量采集.md) · [父子插件与数据导入](41-父子插件与数据导入.md) · [外部来源与按方向复查](40-外部来源与按方向复查.md) · [需求调研与证据复用](39-需求调研与证据复用.md) · [插件预设](38-插件组合与预设管理.md) · [实际操作录屏](docs/demo/handoff.webm) · [插件设计](34-无插件基线与默认插件边界.md) · [手机页面](docs/demo/mobile.png) · [独立 Skill](skills/projectwiki/SKILL.md) · [接口与扩展](docs/development.md)
+**v0.11 本地演示** · [社区讨论与使用线索](43-社区讨论与使用线索.md) · [数据源管理与增量采集](42-数据源管理与增量采集.md) · [父子插件与数据导入](41-父子插件与数据导入.md) · [外部来源与按方向复查](40-外部来源与按方向复查.md) · [需求调研与证据复用](39-需求调研与证据复用.md) · [插件预设](38-插件组合与预设管理.md) · [实际操作录屏](docs/demo/handoff.webm) · [插件设计](34-无插件基线与默认插件边界.md) · [手机页面](docs/demo/mobile.png) · [独立 Skill](skills/projectwiki/SKILL.md) · [接口与扩展](docs/development.md)
 
 ![探索软件，可按硬条件和偏好比较六款示例软件](docs/demo/explore.png)
 
-采集和导入截图来自 v0.10，子插件截图来自 v0.9。旧版探索截图及录屏用于演示原有流程。
+清单与讨论截图来自 v0.11，导入和差异截图来自 v0.10，子插件截图来自 v0.9。旧版探索截图及录屏用于演示原有流程。
 
 ## 在本机启动
 
@@ -29,7 +29,7 @@ uv run python manage.py runserver 127.0.0.1:8001
 
 ## 从网站适配到审核公开
 
-用 `editor` 登录[数据源管理](http://127.0.0.1:8001/imports/sources/)可保存 GitHub 采集目标。由站点维护者执行 `uv run python manage.py refresh_external github` 增量刷新。[查看清单](docs/demo/sources.png) · [查看差异](docs/demo/changes.png)
+用 `editor` 登录[数据源管理](http://127.0.0.1:8001/imports/sources/)可保存 GitHub 采集目标。由站点维护者执行 `uv run python manage.py refresh_external github` 增量刷新。[查看清单](docs/demo/sources.png) · [使用线索示例](docs/demo/threads.png) · [查看差异](docs/demo/changes.png)
 
 打开[插件管理](http://127.0.0.1:8001/plugins/)，在「数据导入 · 子插件」分别开关 GitHub 和本地项目目录。[查看子插件开关](docs/demo/children.png)
 

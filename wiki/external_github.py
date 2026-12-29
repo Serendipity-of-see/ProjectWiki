@@ -1,20 +1,30 @@
-"""Only the management command contacts GitHub, without credentials or redirects."""
+"""Public GitHub REST reads. Discussions use a separate GraphQL client."""
 
 import hashlib
 import json
 import re
+from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from urllib.error import HTTPError
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 
+from . import github_comments
 from .import_contract import MAX_BYTES, snapshot_file
+from .thread_meta import metadata
 
 SOURCE_API = 1
 CHILD_LABEL = "GitHub 公开仓库与问题"
 _TARGET = re.compile(
     r"([a-zA-Z0-9][a-zA-Z0-9-]{0,38}/[a-zA-Z0-9_.-]{1,100})"
-    r"(?:#([1-9][0-9]{0,9})(?:@([a-zA-Z0-9][a-zA-Z0-9_.+-]{0,79}))?(:feedback)?)?"
+    r"(?:#([1-9][0-9]{0,9})(?:@([a-zA-Z0-9][a-zA-Z0-9_.+-]{0,79}))?"
+    r"(:feedback)?(:comments)?|!([1-9][0-9]{0,9}))?"
 )
+
+
+@dataclass
+class _Targets:
+    issues: dict[int, tuple[str, bool, bool]] = field(default_factory=dict)
+    discussions: set[int] = field(default_factory=set)
 
 
 def snapshot():
@@ -28,21 +38,29 @@ class _NoRedirect(HTTPRedirectHandler):
 
 def _targets(inputs):
     if not 1 <= len(inputs) <= 20:
-        raise ValueError("每批仅接受 1 至 20 个仓库或问题标识。")
+        raise ValueError("每批仅接受 1 至 20 个仓库、问题或讨论标识。")
     repos = {}
     for value in inputs:
         match = _TARGET.fullmatch(value)
         if not match or match[1].split("/")[1] in {".", ".."}:
             raise ValueError(
-                "请使用 owner/repo 或 owner/repo#编号，可选 @版本，仅一手反馈追加 :feedback。"
+                "请使用 owner/repo、owner/repo#编号[@版本][:feedback][:comments] 或 owner/repo!讨论编号。"
             )
-        issues = repos.setdefault(match[1].lower(), {})
+        targets = repos.setdefault(match[1].lower(), _Targets())
+        if match[6]:
+            targets.discussions.add(int(match[6]))
         if match[2]:
             number, version = int(match[2]), match[3] or ""
-            prior_version, prior_feedback = issues.get(number, ("", False))
+            prior_version, prior_feedback, prior_comments = targets.issues.get(
+                number, ("", False, False)
+            )
             if version and prior_version and version != prior_version:
                 raise ValueError("同一问题指定了不同版本。")
-            issues[number] = (version or prior_version, prior_feedback or bool(match[4]))
+            targets.issues[number] = (
+                version or prior_version,
+                prior_feedback or bool(match[4]),
+                prior_comments or bool(match[5]),
+            )
     return repos
 
 
@@ -61,7 +79,11 @@ def _fingerprint(row):
         for key, value in row.items()
         if key not in {"records", "updated_at", "version", "source_type"}
     }
-    return hashlib.sha256(json.dumps(data, sort_keys=True).encode()).hexdigest()
+    # Re-fetch pre-thread Issue snapshots once to obtain author context.
+    if "text" in row:
+        data["format"] = "issue-with-thread-v1"
+    # v0.10 cached Issues had no author context. Refresh those once.
+    return hashlib.sha256(b"threads-v1:" + json.dumps(data, sort_keys=True).encode()).hexdigest()
 
 
 _CONDITIONS = {"ETag": "If-None-Match", "Last-Modified": "If-Modified-Since"}
@@ -86,6 +108,7 @@ class _Client:
         self.reused = 0
         self.cached = {}
         self.validators = {}
+        self.comments = github_comments.PageCache(previous, validators)
         for project in previous:
             for row in (project, *project.get("records", [])):
                 key = row["url"].removeprefix("https://github.com/").lower()
@@ -96,9 +119,8 @@ class _Client:
                     self.cached[key] = row
                     self.validators[key] = state
 
-    def fetch(self, path, convert):
-        key = path.lower()
-        header = _validator(self.validators.pop(key, {}))
+    def request(self, path, state):
+        header = _validator(state)
         req = Request(
             f"https://api.github.com/repos/{path}",
             headers={
@@ -118,14 +140,23 @@ class _Client:
             if getattr(response, "status", 200) == 304:
                 if not header:
                     raise ValueError("没有对应快照，无法复用 GitHub 返回的 304。")
-                row = self.cached[key].copy()
                 self.reused += 1
-            else:
-                data = response.read(MAX_BYTES + 1)
-                if len(data) > MAX_BYTES:
-                    raise ValueError("响应超过 1 MiB")
-                row = convert(json.loads(data), path)
-                header = _validator(getattr(response, "headers", {}))
+                return None, header, True, False
+            data = response.read(MAX_BYTES + 1)
+            if len(data) > MAX_BYTES:
+                raise ValueError("响应超过 1 MiB")
+            headers = getattr(response, "headers", {})
+            return (
+                json.loads(data),
+                _validator(headers),
+                False,
+                'rel="next"' in headers.get("Link", ""),
+            )
+
+    def fetch(self, path, convert):
+        key = path.lower()
+        data, header, reused, _ = self.request(path, self.validators.pop(key, {}))
+        row = self.cached[key].copy() if reused else convert(data, path)
         if header:
             self.validators[key] = {**header, "digest": _fingerprint(row)}
         return row
@@ -141,13 +172,16 @@ def _issue(info, path):
         raise ValueError("仅接受当前仓库的公开 Issue，不接受拉取请求或其他来源。")
     if not info.get("body") or not info["body"].strip():
         raise ValueError("问题没有正文，无法导入。")
-    return {
+    record = {
         "title": info["title"].strip(),
         "text": info["body"].strip(),
         "url": url,
         "published_at": datetime.fromisoformat(info["created_at"]).date().isoformat(),
         "tags": ["GitHub Issue"],
     }
+    if "user" in info:
+        record["thread"] = metadata(url, info["user"], info.get("author_association"), "issue")
+    return record
 
 
 def _repository(info, repo):
@@ -174,15 +208,35 @@ def collect(inputs, previous, validators):
     repos = _targets(inputs)
     client = _Client(previous, validators)
     rows = []
-    for repo, issues in repos.items():
+    for repo, targets in repos.items():
         row = client.fetch(repo, _repository)
         records = []
-        for number, (version, feedback) in issues.items():
-            record = client.fetch(f"{row['name']}/issues/{number}", _issue)
+        for number, (version, feedback, comments) in targets.issues.items():
+            path = f"{row['name']}/issues/{number}"
+            record = client.fetch(path, _issue)
+            if record.get("thread", {}).get("role") in {"bot", "maintainer"}:
+                feedback = False
             record.update(version=version, source_type="feedback" if feedback else "docs")
             records.append(record)
+            if comments:
+                records.extend(client.comments.fetch(path, client.request))
+        if targets.discussions:
+            from . import github_discussions
+
+            for number in sorted(targets.discussions):
+                records.extend(github_discussions.fetch(row["name"], number))
         rows.append({**row, "records": records})
-    return rows, client.validators, client.reused
+    return rows, {**client.validators, **client.comments.validators}, client.reused
+
+
+def complete_threads(inputs):
+    """Only a successful full traversal can retire previously seen comments."""
+    for repo, targets in _targets(inputs).items():
+        for number, (_, _, comments) in targets.issues.items():
+            if comments:
+                yield f"https://github.com/{repo}/issues/{number}"
+        for number in targets.discussions:
+            yield f"https://github.com/{repo}/discussions/{number}"
 
 
 def refresh(inputs):

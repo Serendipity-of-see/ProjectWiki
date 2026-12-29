@@ -1,6 +1,7 @@
 """Preview installed snapshots. Only server-side rows can become contributions."""
 
 import logging
+import re
 from collections import Counter
 
 from django.conf import settings
@@ -10,6 +11,7 @@ from django.core.exceptions import PermissionDenied
 from django.core.paginator import Paginator
 from django.http import Http404, HttpResponse, HttpResponseBadRequest
 from django.shortcuts import redirect, render
+from django.utils.module_loading import import_string
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_http_methods
 
@@ -32,7 +34,10 @@ def index(request):
     data = request.POST if posting else request.GET
     if posting and (
         request.FILES
-        or data.keys() - {"csrfmiddlewaretoken", "source", "selected"}
+        or any(
+            not re.fullmatch(r"label_[a-f0-9]{64}", name) or len(data.getlist(name)) != 1
+            for name in data.keys() - {"csrfmiddlewaretoken", "source", "selected"}
+        )
         or len(data.getlist("source")) != 1
         or not 1 <= len(data.getlist("selected")) <= 10
     ):
@@ -58,6 +63,34 @@ def index(request):
     return _preview(request, context, parent, adapters[key], "discovery" in providers)
 
 
+def _signals(rows):
+    if not settings.PROJECTWIKI_THREAD_SIGNALS:
+        return {}
+    result = {}
+    try:
+        summarize = import_string(settings.PROJECTWIKI_THREAD_SIGNALS)
+        for row in rows:
+            records = [r for r in row["records"] if "thread" in r]
+            if not records:
+                continue
+            urls = {r["url"] for r in records}
+            for url, hint in summarize(records).items():
+                if url in urls:
+                    result[url] = {
+                        "label": str(hint["label"]),
+                        "reason": str(hint["reason"]),
+                        "related": [
+                            link for link in hint["related"] if link in urls and link != url
+                        ][:4],
+                    }
+    except runtime.PROPAGATE:
+        raise
+    except Exception:
+        logger.warning("Discussion hints unavailable", exc_info=True)
+        return None
+    return result
+
+
 def _preview(request, context, parent, adapter, discovery):
     posting = request.method == "POST"
     key = context["source"]
@@ -77,6 +110,11 @@ def _preview(request, context, parent, adapter, discovery):
                 request.POST.getlist("selected"),
                 discovery=discovery,
                 detect_updates=True,
+                labels={
+                    k: request.POST[f"label_{k}"]
+                    for k in request.POST.getlist("selected")
+                    if request.POST.get(f"label_{k}")
+                },
             )
         except intake.IntakeError as exc:
             messages.error(request, str(exc))
@@ -84,6 +122,20 @@ def _preview(request, context, parent, adapter, discovery):
             messages.success(request, f"已提交 {count} 条原始资料，等待审核。")
             return redirect("mine")
     items = intake.preview(rows, discovery=discovery, detect_updates=True)
+    signals = _signals(rows)
+    context["signals_failed"] = signals is None
+    for item in items:
+        if item.get("thread"):
+            item["signal"] = (signals or {}).get(item["url"])
+    thread_url = request.GET.get("thread", "")
+    if thread_url:
+        items = [i for i in items if i.get("thread", {}).get("url") == thread_url]
+        if not items:
+            raise Http404
+        items.sort(
+            key=lambda i: (i["published_at"] or "9999", i["thread"]["kind"] in ("comment", "reply"))
+        )
+        context["thread_url"] = thread_url
     counts = Counter(i["status"] for i in items)
     filters = {
         "all": "全部",
@@ -93,6 +145,10 @@ def _preview(request, context, parent, adapter, discovery):
         "blocked": "跳过",
     }
     mode = request.GET.get("filter", "all")
+    if any(i.get("thread") for i in items):
+        filters.update(threads="讨论原文", signals="使用线索")
+        counts["threads"] = sum(bool(i.get("thread")) for i in items)
+        counts["signals"] = sum(bool(i.get("signal")) for i in items)
     if mode not in filters:
         return HttpResponseBadRequest("无效的筛选条件。")
     counts["all"] = len(items)
@@ -104,7 +160,10 @@ def _preview(request, context, parent, adapter, discovery):
         items = [
             i
             for i in items
-            if i["status"] == mode or (mode == "blocked" and i["status"] == "duplicate")
+            if i["status"] == mode
+            or (mode == "blocked" and i["status"] == "duplicate")
+            or (mode == "threads" and i.get("thread"))
+            or (mode == "signals" and i.get("signal"))
         ]
     context["page"] = Paginator(items, 20).get_page(request.GET.get("page"))
     context["can_submit"] = any(item["status"] in {"new", "changed"} for item in context["page"])

@@ -17,7 +17,7 @@
         {% csrf_token %}<input type="hidden" name="source" value="{{ card.key }}">
         {% if card.editable %}
           <label for="targets-{{ card.key }}">采集目标，每行一项</label>
-          {% if card.key == "github" %}<p class="muted">例如 <code>remotely-save/remotely-save#967@0.5.25:feedback</code>。仅为一手反馈添加 :feedback。</p>{% endif %}
+          {% if card.key == "github" %}<p class="muted">用 <code>remotely-save/remotely-save#967@0.5.25:feedback:comments</code> 采集议题和评论。版本与 :feedback 仅标注主帖。用 <code>owner/repo!编号</code> 采集 Discussions，需站点配置凭证。请勿填写令牌。</p>{% endif %}
           <textarea name="targets" rows="3" id="targets-{{ card.key }}" style="width:100%">{{ card.targets }}</textarea>
           <button class="primary" name="action" value="set">保存清单</button>
         {% else %}<p class="muted">该来源的目标仅可通过站点命令设置。</p>{% endif %}

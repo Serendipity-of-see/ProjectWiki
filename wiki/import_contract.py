@@ -8,6 +8,7 @@ from django.conf import settings
 from rest_framework import serializers
 
 from .inputs import Source, Text
+from .thread_meta import validate_thread
 
 MAX_BYTES = 1024 * 1024
 
@@ -20,11 +21,15 @@ class Record(Source):
 def _record(raw):
     if not isinstance(raw, dict) or raw.keys() & {"kind", "object_id", "base"}:
         raise ValueError("只接受新原始资料")
-    item = Record(data={**raw, "kind": "source"})
+    payload = {**raw, "kind": "source"}
+    payload.pop("thread", None)
+    item = Record(data=payload)
     if not item.is_valid() or not item.validated_data["url"].startswith("https://"):
         raise ValueError("原始资料字段或公开链接无效")
     data = dict(item.data)
     data.pop("kind")
+    if "thread" in raw:
+        data["thread"] = validate_thread(raw["thread"], data["url"])
     return data
 
 

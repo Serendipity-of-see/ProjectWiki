@@ -11,6 +11,7 @@ from django.test import SimpleTestCase
 
 from . import collection, external_catalog, external_github
 from .test_adapters import ISSUE, REPO
+from .test_github_comments import POST, comment
 from .test_github_incremental import error, ok
 
 FIRST = {"name": "Tool", "summary": "Original", "url": "https://example.org/tool"}
@@ -64,6 +65,19 @@ class CollectionTests(SimpleTestCase):
         self.assertEqual(self.snapshot.read_text(encoding="utf8"), "[{}]")
         command("refresh_external", "catalog", str(self.input))
         self.assertEqual(len(external_catalog.snapshot()), 2)
+
+    def test_only_complete_threads_retire_missing_comments(self):
+        with patch("wiki.external_github.build_opener") as opener:
+            get = opener.return_value.open
+            get.side_effect = [ok(REPO), ok(POST), ok([comment(1)])]
+            command("refresh_external", "github", "owner/tool#28:comments")
+            get.side_effect = [ok(REPO), ok(POST)]
+            command("refresh_external", "github", "owner/tool#28", "--incremental")
+            self.assertEqual(len(external_github.snapshot()[0]["records"]), 2)
+            get.side_effect = [ok(REPO), ok(POST), ok([])]
+            command("refresh_external", "github", "owner/tool#28:comments", "--incremental")
+            self.assertEqual(len(external_github.snapshot()[0]["records"]), 1)
+            self.assertEqual(collection.status("github")["history"][0]["removed"], 1)
 
     def test_pause_resume_clear_and_concurrent_change(self):
         self.seed()

@@ -16,6 +16,7 @@ from playwright.sync_api import expect, sync_playwright
 
 from wiki.models import Entry
 from wiki.samples import populate
+from wiki.test_thread_import import discussion
 from wiki.test_workflow import account
 
 
@@ -411,11 +412,23 @@ class HandoffBrowserTest(StaticLiveServerTestCase):
             self.save("changes")
             self.role("editor")
             self.go("/imports/sources/")
-            page.locator("textarea").fill("remotely-save/remotely-save#967@0.5.25:feedback")
+            page.locator("textarea").fill(
+                "remotely-save/remotely-save#967@0.5.25:feedback:comments"
+            )
             self.click("保存清单")
             expect(page.locator("main")).to_contain_text("1 个采集目标")
             self.save("sources")
             self.role("writer")
+            (Path(root) / "external-github.json").write_text(
+                json.dumps(discussion()), encoding="utf8"
+            )
+            self.go("/imports/?source=github&filter=signals")
+            expect(page.locator("main")).to_contain_text("放弃使用线索")
+            self.save("threads")
+            page.set_viewport_size({"width": 390, "height": 844})
+            page.get_by_text("查看同一讨论", exact=True).first.click()
+            expect(page.locator("article")).to_have_count(2)
+            self.assertLessEqual(page.evaluate("document.documentElement.scrollWidth"), 390)
             self.go("/plugins/")
             self.click("全部停用")
             self.go("/entries/?q=版本历史")

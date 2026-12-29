@@ -31,13 +31,24 @@ def _index(rows):
     return entries
 
 
-def reconcile(previous, incoming, *, replace=False):
+def reconcile(previous, incoming, *, replace=False, complete_threads=()):
     """Merge by canonical URL. Count fetched materials only, plus explicit removals."""
     old, fetched = _index(previous), _index(incoming)
     merged = {} if replace else old.copy()
     counts = {"added": 0, "changed": 0, "unchanged": 0, "removed": 0}
     if replace:
         counts["removed"] = len(old.keys() - fetched.keys())
+    else:
+        scopes = {source_identity(url) for url in complete_threads} & fetched.keys()
+        if scopes:
+            for key in old.keys() - fetched.keys():
+                thread = old[key][1].get("thread", {})
+                if (
+                    thread.get("kind") in {"comment", "reply"}
+                    and source_identity(thread["url"]) in scopes
+                ):
+                    del merged[key]
+                    counts["removed"] += 1
 
     for key, (parent, item) in fetched.items():
         if key not in old:
