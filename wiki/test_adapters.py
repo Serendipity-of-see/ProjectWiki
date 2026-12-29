@@ -91,8 +91,10 @@ class AdapterTests(SimpleTestCase):
                 {"body": None},
             ):
                 factory.return_value.open.side_effect = replies(REPO, {**ISSUE, **changes})
+                factory.return_value.open.reset_mock()
                 with self.assertRaises(CommandError):
                     call_command("refresh_external", "github", "Owner/Tool#28")
+                self.assertEqual(factory.return_value.open.call_count, 2)
                 self.assertEqual(external_github.snapshot(), [])
 
     def test_malformed_input_and_disabled_parent_do_not_fetch(self):

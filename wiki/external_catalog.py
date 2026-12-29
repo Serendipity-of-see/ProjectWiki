@@ -12,6 +12,12 @@ def snapshot():
     return snapshot_file("catalog")
 
 
+def plan_targets(inputs):
+    if len(inputs) != 1 or not Path(inputs[0]).is_file():
+        raise ValueError("请指定一个本地 JSON 文件")
+    return [str(Path(inputs[0]).resolve())]
+
+
 def refresh(inputs):
     if len(inputs) != 1:
         raise ValueError("请指定一个本地 JSON 文件")

@@ -1,4 +1,4 @@
-# ProjectWiki v0.9 开发说明
+# ProjectWiki v0.10 开发说明
 
 [启动与演示](../README.md) · [客户端操作](../skills/projectwiki/references/client.md) · [导入样例](../wiki/samples.py) · [S31 和 S30](../skills/projectwiki/references/backup.json)
 
@@ -29,12 +29,16 @@ try {
 
 ## 子插件与数据导入接口
 
+[数据源管理与增量采集](../42-数据源管理与增量采集.md)说明可选适配器接口、文件锁、快照合并和更正审核。
+
 网页表单使用会话和 CSRF 保护。子插件注册不接受浏览器指定模块路径。
 
 | 路径 | 表单约定 |
 |---|---|
 | `POST /plugins/children/` | 传 parent 和 action。save 只保留勾选的 enabled 子项，reset 恢复该组。停用父插件后整组不可调用 |
-| `GET /imports/?source=github` | 登录后预览已登记的本地快照，可改为 catalog。每页 20 条，page 翻页 |
+| `GET /imports/?source=github` | 登录后预览已登记的本地快照，可改为 catalog。每页 20 条，page 翻页，filter 支持 all、new、changed、unchanged、blocked |
+| `GET /imports/sources/` | 登录后查看清单状态和最近 10 次采集 |
+| `POST /imports/sources/` | 管理者传 source、action（set、pause、resume、clear），set 用 targets 每行一个目标 |
 | `POST /imports/` | 传 source 和 1 至 10 个 selected 指纹。服务器复查内容和归属。成功跳转贡献回执，选择失效返回 409，未启用的来源返回 404，快照损坏返回 503 |
 
 ## 组合预设与单独替换

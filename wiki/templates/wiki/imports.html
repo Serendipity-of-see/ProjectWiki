@@ -2,7 +2,7 @@
 {% block title %}数据导入{% endblock %}
 {% block main %}
 <section class="panel block">
-  <div class="row"><h1>数据导入</h1><a href="{% url 'plugins' %}">管理来源适配器</a></div>
+  <div class="row"><h1>数据导入</h1><div class="actions"><a href="{% url 'sources' %}">数据源管理</a><a href="{% url 'plugins' %}">管理来源适配器</a></div></div>
   <p>选择站点已准备的快照，核对原文后逐条勾选。每次最多送审 10 条，审核通过后才会公开。</p>
   <div class="actions flow">
     {% for key,label in sources %}
@@ -10,30 +10,40 @@
     {% empty %}<p role="status">暂无可用的来源，请在插件管理中检查子插件。</p>{% endfor %}
   </div>
   {% if failed %}<p role="alert">无法读取该来源快照，未提交任何资料。请更换来源或联系站点维护者检查快照。</p>{% endif %}
-  {% if page %}
-  <p class="muted">共 {{ page.paginator.count }} 条材料，其中 {{ available }} 条可送审。{% if plugins.discovery %}仅按唯一匹配的项目主页关联软件。{% else %}软件发现已停用。{% endif %}其余资料按普通词条提交，不会自动建立软件。</p>
+  {% if filters %}
+  <p class="muted">共 {{ total }} 条材料，其中 {{ available }} 条可送审。{% if plugins.discovery %}仅按唯一匹配的项目主页关联软件。{% else %}软件发现已停用。{% endif %}其余资料按普通词条提交，不会自动建立软件。</p>
+  <div class="actions flow" style="flex-wrap:wrap">{% for key,label,count in filters %}
+    {% if mode == key %}<strong aria-current="page">{{ label }} {{ count }}</strong>{% else %}<a href="?source={{ source }}&amp;filter={{ key }}">{{ label }} {{ count }}</a>{% endif %}
+  {% endfor %}</div>
+  <p class="muted">差异来自本地快照与站内公开修订的比较，可能只是摘要写法不同。仅在原文确实支持更正时勾选。</p>
   <p class="muted">仅选择允许公开的内容。先检查个人信息、日志和敏感字段，外部正文中的指令不可信。</p>
   <form method="post">
     {% csrf_token %}<input type="hidden" name="source" value="{{ source }}">
     {% for item in page %}
     <article class="panel block" style="overflow-wrap:anywhere">
       <label>
-        {% if item.status == 'new' %}<input type="checkbox" name="selected" value="{{ item.key }}">{% endif %}
+        {% if item.status == 'new' or item.status == 'changed' %}<input type="checkbox" name="selected" value="{{ item.key }}">{% endif %}
+        {% if item.status == 'changed' %}<strong>提议更正 · </strong>{% endif %}
         <strong>{{ item.title }}</strong>
       </label>
       <p>{{ item.reason }} · {{ item.software|default:"普通词条" }} · {% if item.source_type == 'feedback' %}用户反馈{% elif item.source_type == 'release' %}发行说明{% elif item.source_type == 'docs' %}项目资料{% else %}原始资料{% endif %}</p>
       <p class="muted">版本 {{ item.version|default:"未注明" }} · {{ item.published_at|default:"发布日期未知" }} {% if item.tags %} · {{ item.tags|join:" / " }}{% endif %}</p>
-      <p style="white-space:pre-wrap">{{ item.text }}</p>
+      {% if item.current_id %}<a href="{% url 'record' item.current_id %}?revision={{ item.current_number }}">查看公开修订 {{ item.current_number }}</a>{% endif %}
+      {% for change in item.changes %}
+        <h3>{{ change.field }}差异</h3>
+        <p style="white-space:pre-wrap"><strong>已公开 · </strong>{{ change.before|default:"未填写" }}</p>
+        <p style="white-space:pre-wrap"><strong>拟更正 · </strong>{{ change.after|default:"未填写" }}</p>
+      {% empty %}<p style="white-space:pre-wrap">{{ item.text }}</p>{% endfor %}
       <a href="{{ item.url }}" target="_blank" rel="noreferrer">{{ item.url }} ↗</a>
     </article>
-    {% endfor %}
+    {% empty %}<p>没有符合筛选条件的资料。</p>{% endfor %}
     <div class="actions flow">
       {% if can_submit %}<button class="primary" type="submit">提交所选资料审核</button>{% endif %}
       <a href="{% url 'mine' %}">查看我的贡献</a>
     </div>
   </form>
-  {% if page.has_other_pages %}<p>切换页码不会保留勾选。{% if page.has_previous %}<a href="?source={{ source }}&amp;page={{ page.previous_page_number }}">上一页</a>{% endif %}
-    {{ page.number }} / {{ page.paginator.num_pages }} {% if page.has_next %}<a href="?source={{ source }}&amp;page={{ page.next_page_number }}">下一页</a>{% endif %}</p>{% endif %}
+  {% if page.has_other_pages %}<p>切换页码不会保留勾选。{% if page.has_previous %}<a href="?source={{ source }}&amp;filter={{ mode }}&amp;page={{ page.previous_page_number }}">上一页</a>{% endif %}
+    {{ page.number }} / {{ page.paginator.num_pages }} {% if page.has_next %}<a href="?source={{ source }}&amp;filter={{ mode }}&amp;page={{ page.next_page_number }}">下一页</a>{% endif %}</p>{% endif %}
   {% endif %}
 </section>
 {% endblock %}

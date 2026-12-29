@@ -25,6 +25,7 @@ urlpatterns = [
     path("plugins/", profile_views.plugins, name="plugins"),
     path("plugins/children/", child_views.save, name="child_settings"),
     path("imports/", import_views.index, name="imports"),
+    path("imports/sources/", import_views.sources, name="sources"),
     path("plugins/profiles/", profile_views.manage, name="profiles"),
     path("plugins/discovery/", selection.save, name="discovery_preferences"),
     path("entries/", basic.index, name="entries"),

@@ -1,0 +1,37 @@
+{% extends shell_template %}
+{% block title %}数据源管理{% endblock %}
+{% block main %}
+<section class="panel block">
+  <div class="row"><h1>数据源管理</h1><a href="{% url 'plugins' %}">管理来源适配器</a></div>
+  <p>清单供站点维护者按需执行。保存时不会联网，也不会自动定时采集。暂停仅影响清单执行。</p>
+  <p class="muted">最近 10 次采集与上次快照比较，按项目主页和资料分别计数。进入数据导入可核对与公开词条的差异。</p>
+</section>
+{% for card in cards %}
+<section class="panel block" style="overflow-wrap:anywhere">
+  <div class="row"><h2>{{ card.label }}</h2><a href="{% url 'imports' %}?source={{ card.key }}&amp;filter=changed">查看词条差异</a></div>
+  {% if card.failed %}<p role="alert">无法读取清单或采集记录，请检查站点文件。</p>
+  {% else %}
+    <p>{% if not card.can_refresh %}只读来源{% elif card.incompatible %}适配器已更换，请重新配置{% elif not card.count %}尚未配置清单{% else %}{{ card.count }} 个采集目标 · {% if card.paused %}已暂停{% else %}可执行{% endif %}{% endif %}</p>
+    {% if manage and card.can_refresh %}
+      <form method="post">
+        {% csrf_token %}<input type="hidden" name="source" value="{{ card.key }}">
+        {% if card.editable %}
+          <label for="targets-{{ card.key }}">采集目标，每行一项</label>
+          {% if card.key == "github" %}<p class="muted">例如 <code>remotely-save/remotely-save#967@0.5.25:feedback</code>。仅为一手反馈添加 :feedback。</p>{% endif %}
+          <textarea name="targets" rows="3" id="targets-{{ card.key }}" style="width:100%">{{ card.targets }}</textarea>
+          <button class="primary" name="action" value="set">保存清单</button>
+        {% else %}<p class="muted">该来源的目标仅可通过站点命令设置。</p>{% endif %}
+        {% if card.count and card.editable %}
+          {% if card.paused %}<button name="action" value="resume">恢复清单</button>{% else %}<button name="action" value="pause">暂停清单</button>{% endif %}
+          <details><summary>移除清单</summary><p>保留已有快照、采集记录和词条。</p><button name="action" value="clear">确认移除</button></details>
+          <p>站点执行命令 <code>uv run python manage.py refresh_external {{ card.key }}</code></p>
+        {% endif %}
+      </form>
+    {% endif %}
+    {% for run in card.history %}
+      <p>{{ run.time }} · {{ run.mode }} · {% if run.ok %}新增 {{ run.added }}，变化 {{ run.changed }}，未变 {{ run.unchanged }}，移出 {{ run.removed }}，条件请求复用 {{ run.reused }}{% else %}采集失败，原快照保留{% endif %}</p>
+    {% empty %}<p class="muted">暂无采集记录。</p>{% endfor %}
+  {% endif %}
+</section>
+{% empty %}<p>暂无启用的来源。</p>{% endfor %}
+{% endblock %}
