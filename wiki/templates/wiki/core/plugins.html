@@ -57,6 +57,7 @@
   <form method="post" class="plugin-form">{% csrf_token %}
     <section class="panel block">
       <div class="row"><h2>站点预装插件</h2><span class="muted">已启用 {{ plugins|length }} / {{ options|length }}</span></div>
+      {% if can_import %}<p><a href="{% url 'imports' %}">预览外部资料并选择送审 →</a></p>{% endif %}
       {% for item in options %}
       <label class="plugin-option">
         <svg><use href="{% if item.key == 'discovery' %}#i-explore{% elif item.key == 'grouping' %}#i-package{% elif item.key == 'research' %}#book{% else %}#i-appearance{% endif %}"/></svg>
@@ -74,6 +75,29 @@
       {% endif %}
     </section>
   </form>
+  {% for group in child_options %}
+  <section class="panel block" data-children="{{ group.parent }}">
+    <h2>{{ group.title }} · 子插件</h2>
+    {% if group.failed %}<p class="notice">子插件清单加载失败，请联系站点维护者。</p>
+    {% else %}
+    <p class="muted">只影响当前浏览器，切换预设会保留本组设置。停用父插件时，本组也会停用。</p>
+    <form method="post" action="{% url 'child_settings' %}">{% csrf_token %}
+      <input type="hidden" name="parent" value="{{ group.parent }}">
+      {% for child in group.items %}
+      <label class="plugin-option">
+        <svg aria-hidden="true"><use href="#i-package"/></svg>
+        <span><strong>{{ child.label }}</strong> <small class="chip">{{ child.state }}</small></span>
+        <input type="checkbox" name="enabled" value="{{ child.key }}" {% if child.selected %}checked{% endif %}>
+      </label>
+      {% endfor %}
+      <div class="actions flow">
+        <button class="primary" name="action" value="save">应用子插件</button>
+        <button class="link" name="action" value="reset">恢复该组</button>
+      </div>
+    </form>
+    {% endif %}
+  </section>
+  {% endfor %}
   {% if method_options %}
     <details class="panel block method-settings">
       <summary>发现算法</summary>

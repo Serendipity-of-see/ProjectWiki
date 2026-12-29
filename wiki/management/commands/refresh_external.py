@@ -7,11 +7,15 @@ from tempfile import NamedTemporaryFile
 from django.conf import settings
 from django.core.management import BaseCommand, CommandError
 
-from wiki.external import MAX_BYTES, checked, provider
+from wiki.children import active
+from wiki.import_contract import MAX_BYTES, checked
 
 
 class Command(BaseCommand):
-    help = "完整替换指定来源的本地候选快照。github 接收仓库标识列表，catalog 接收 JSON 文件。"
+    help = (
+        "完整替换来源快照。github 接收 owner/repo 或 owner/repo#编号@版本，"
+        "已核实的一手反馈可追加 :feedback。catalog 接收 JSON 文件。"
+    )
 
     def add_arguments(self, parser):
         parser.add_argument("source")
@@ -21,7 +25,10 @@ class Command(BaseCommand):
         key = options["source"]
         temp = None
         try:
-            rows = checked(provider(key).refresh(options["inputs"]))
+            source = active("external").get(key)
+            if not callable(getattr(source, "refresh", None)):
+                raise ValueError("来源未启用或不支持刷新。")
+            rows = checked(source.refresh(options["inputs"]))
             content = json.dumps(rows, ensure_ascii=False).encode()
             if len(content) > MAX_BYTES:
                 raise ValueError("快照超过 1 MiB")
@@ -35,4 +42,5 @@ class Command(BaseCommand):
         finally:
             if temp:
                 temp.unlink(missing_ok=True)
-        return f"{key} 已更新 {len(rows)} 个候选，未写入词条库。"
+        count = sum(len(row.get("records", [])) for row in rows)
+        return f"{key} 已更新 {len(rows)} 个候选、{count} 条资料，未写入词条库。"

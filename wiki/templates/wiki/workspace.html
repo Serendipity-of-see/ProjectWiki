@@ -28,12 +28,13 @@
     {% if perms.wiki.review_source %}<a href="{% url 'queue' %}" {% if nav == 'queue' %}aria-current="page"{% endif %}><svg><use href="#i-file"/></svg>资料审核</a>{% endif %}
     <a href="{% url 'entries' %}" {% if mode == 'basic' or request.GET.mode == 'basic' %}aria-current="page"{% endif %}><svg><use href="#book"/></svg>基础词条</a>
     <h2>扩展与偏好</h2>
+    {% if can_import %}<a href="{% url 'imports' %}" {% if nav == 'imports' %}aria-current="page"{% endif %}><svg><use href="#i-file"/></svg>数据导入</a>{% endif %}
     <a href="{% url 'plugins' %}" {% if nav == 'plugins' %}aria-current="page"{% endif %}><svg><use href="#i-puzzle"/></svg>插件管理</a>
     <button type="button" data-open="appearance"><svg><use href="#i-appearance"/></svg>界面外观</button>
   </nav>
   <div class="rail-bottom">
     <button type="button" data-open="help"><svg><use href="#i-support"/></svg>使用指南</button>
-    <div class="build"><svg><use href="#i-database"/></svg>ProjectWiki <span>v0.7</span></div>
+    <div class="build"><svg><use href="#i-database"/></svg>ProjectWiki <span>v{{ site_version }}</span></div>
   </div>
 </aside>
 <div class="scrim" hidden></div>
@@ -41,7 +42,7 @@
   <header class="mast">
     <button class="icon toggle-nav" aria-label="切换导航" aria-controls="navigation" aria-expanded="true"><svg><use href="#i-panels"/></svg></button>
     <div class="trail"><span>工作区</span><svg><use href="#i-right"/></svg>
-      {% if nav == 'research' %}需求调研{% elif nav == 'plugins' %}插件管理{% elif nav == "mine" %}我的贡献{% elif nav == "queue" %}资料审核{% elif request.resolver_match.url_name == 'login' %}账号登录{% elif mode == 'basic' or request.GET.mode == 'basic' or not plugins.discovery %}基础词条{% elif software %}{{ software.name }}{% else %}探索软件{% endif %}
+      {% if nav == 'imports' %}数据导入{% elif nav == 'research' %}需求调研{% elif nav == 'plugins' %}插件管理{% elif nav == "mine" %}我的贡献{% elif nav == "queue" %}资料审核{% elif request.resolver_match.url_name == 'login' %}账号登录{% elif mode == 'basic' or request.GET.mode == 'basic' or not plugins.discovery %}基础词条{% elif software %}{{ software.name }}{% else %}探索软件{% endif %}
     </div>
     <div class="actions account-bar">
       <a class="mobile-plugin" href="{% url 'plugins' %}"><svg><use href="#i-puzzle"/></svg>插件管理</a>

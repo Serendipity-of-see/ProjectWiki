@@ -4,6 +4,15 @@
     "url": "https://obsidian.md/sync",
     "summary": "Obsidian 官方同步服务，可进一步核对版本历史和跨设备同步限制。",
     "tags": ["笔记同步", "Obsidian", "同步"],
+    "records": [
+      {
+        "title": "Obsidian Sync 的同步历史与版本历史",
+        "text": "官方说明区分同步侧栏和版本历史。侧栏可查看近期笔记和附件变更，已删除的项目需到版本历史中核对。",
+        "url": "https://obsidian.md/help/sync/version-history",
+        "source_type": "docs",
+        "tags": ["版本历史", "附件"]
+      }
+    ],
     "updated_at": "2026-12-29"
   },
   {

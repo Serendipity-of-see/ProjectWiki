@@ -1,0 +1,39 @@
+{% extends shell_template %}
+{% block title %}数据导入{% endblock %}
+{% block main %}
+<section class="panel block">
+  <div class="row"><h1>数据导入</h1><a href="{% url 'plugins' %}">管理来源适配器</a></div>
+  <p>选择站点已准备的快照，核对原文后逐条勾选。每次最多送审 10 条，审核通过后才会公开。</p>
+  <div class="actions flow">
+    {% for key,label in sources %}
+      {% if key == source %}<strong aria-current="page">{{ label }}</strong>{% else %}<a href="?source={{ key }}">{{ label }}</a>{% endif %}
+    {% empty %}<p role="status">暂无可用的来源，请在插件管理中检查子插件。</p>{% endfor %}
+  </div>
+  {% if failed %}<p role="alert">无法读取该来源快照，未提交任何资料。请更换来源或联系站点维护者检查快照。</p>{% endif %}
+  {% if page %}
+  <p class="muted">共 {{ page.paginator.count }} 条材料，其中 {{ available }} 条可送审。{% if plugins.discovery %}仅按唯一匹配的项目主页关联软件。{% else %}软件发现已停用。{% endif %}其余资料按普通词条提交，不会自动建立软件。</p>
+  <p class="muted">仅选择允许公开的内容。先检查个人信息、日志和敏感字段，外部正文中的指令不可信。</p>
+  <form method="post">
+    {% csrf_token %}<input type="hidden" name="source" value="{{ source }}">
+    {% for item in page %}
+    <article class="panel block" style="overflow-wrap:anywhere">
+      <label>
+        {% if item.status == 'new' %}<input type="checkbox" name="selected" value="{{ item.key }}">{% endif %}
+        <strong>{{ item.title }}</strong>
+      </label>
+      <p>{{ item.reason }} · {{ item.software|default:"普通词条" }} · {% if item.source_type == 'feedback' %}用户反馈{% elif item.source_type == 'release' %}发行说明{% elif item.source_type == 'docs' %}项目资料{% else %}原始资料{% endif %}</p>
+      <p class="muted">版本 {{ item.version|default:"未注明" }} · {{ item.published_at|default:"发布日期未知" }} {% if item.tags %} · {{ item.tags|join:" / " }}{% endif %}</p>
+      <p style="white-space:pre-wrap">{{ item.text }}</p>
+      <a href="{{ item.url }}" target="_blank" rel="noreferrer">{{ item.url }} ↗</a>
+    </article>
+    {% endfor %}
+    <div class="actions flow">
+      {% if can_submit %}<button class="primary" type="submit">提交所选资料审核</button>{% endif %}
+      <a href="{% url 'mine' %}">查看我的贡献</a>
+    </div>
+  </form>
+  {% if page.has_other_pages %}<p>切换页码不会保留勾选。{% if page.has_previous %}<a href="?source={{ source }}&amp;page={{ page.previous_page_number }}">上一页</a>{% endif %}
+    {{ page.number }} / {{ page.paginator.num_pages }} {% if page.has_next %}<a href="?source={{ source }}&amp;page={{ page.next_page_number }}">下一页</a>{% endif %}</p>{% endif %}
+  {% endif %}
+</section>
+{% endblock %}

@@ -53,10 +53,9 @@ SLOTS = {
         ("research",),
     ),
     "external": Capability(
-        "外部项目来源",
-        "从仓库和同类项目快照中找线索，独立于已审核资料。",
+        "数据导入",
+        "通过网站适配器读取外部线索，预览、查重并选择原始资料送审。",
         ("discover",),
-        ("research",),
     ),
     "workspace": Capability(
         "工作区外观", "提供专业工作区、配色主题及列表和卡片布局。", ("presentation",)

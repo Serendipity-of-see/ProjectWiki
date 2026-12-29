@@ -6,7 +6,7 @@ from urllib.parse import urlsplit
 
 from django.core.validators import URLValidator
 
-from . import runtime
+from . import children, runtime
 
 
 def leads(request, query, products):
@@ -33,8 +33,17 @@ def leads(request, query, products):
             )
         return clean
 
+    provider = runtime.active(request).get("external")
+    options = (
+        {"adapters": children.active("external", request)}
+        if getattr(provider, "CHILD_API", None)
+        else {}
+    )
     return (
-        runtime.call(request, "external", "discover", query["q"], products, validate=validate) or []
+        runtime.call(
+            request, "external", "discover", query["q"], products, validate=validate, **options
+        )
+        or []
     )
 
 

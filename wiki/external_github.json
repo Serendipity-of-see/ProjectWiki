@@ -11,6 +11,17 @@
     "url": "https://github.com/remotely-save/remotely-save",
     "summary": "Obsidian 的第三方同步插件，支持多个云存储后端。",
     "tags": ["同步", "Obsidian", "笔记同步", "WebDAV"],
+    "records": [
+      {
+        "title": "安卓端从 Koofr 拉取文件时退出的报告",
+        "text": "用户报告电脑端首次同步成功，安卓平板通过 WebDAV 拉取约二十个文件后退出。具体原因未确认。",
+        "url": "https://github.com/remotely-save/remotely-save/issues/967",
+        "source_type": "feedback",
+        "version": "0.5.25",
+        "published_at": "2025-01-31",
+        "tags": ["安卓", "WebDAV", "应用退出", "遇到问题"]
+      }
+    ],
     "updated_at": "2026-12-29"
   }
 ]

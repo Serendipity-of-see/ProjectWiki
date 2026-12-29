@@ -57,7 +57,7 @@ class ExternalTests(SimpleTestCase):
                     "catalog": "wiki.external_catalog",
                 }
             ),
-            self.assertLogs("wiki.external", "WARNING"),
+            self.assertLogs("wiki", "WARNING"),
         ):
             self.assertEqual(len(discover("同步", ())), 2)
 

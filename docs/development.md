@@ -1,4 +1,4 @@
-# ProjectWiki v0.8 开发说明
+# ProjectWiki v0.9 开发说明
 
 [启动与演示](../README.md) · [客户端操作](../skills/projectwiki/references/client.md) · [导入样例](../wiki/samples.py) · [S31 和 S30](../skills/projectwiki/references/backup.json)
 
@@ -22,9 +22,20 @@ try {
 - [需求调研](../39-需求调研与证据复用.md)依赖支持 `METHOD_API = 1` 的发现插件。调研页默认用 `needs`，个人算法和站点自定义算法优先。关闭反馈分组时保留原始资料。通过 `PROJECTWIKI_RESEARCH_PROVIDER` 更换 [讨论聚合实现](../wiki/field_notes.py)。
 - [runtime](../wiki/runtime.py) 先取站点清单和已签名的浏览器选择，再按依赖顺序加载模块。按请求调用，记录失败，缺少发现能力时跳过分组。访客只可提交可选标识。浏览器 Cookie 按主机共享，切换端口不能隔离个人偏好。独立演示请使用不同浏览器配置文件。
 - [basic](../wiki/basic.py) 读取基本记录，不依赖选型、分组或工作区模块。无插件仍可从 `/entries/` 阅读、在 `/entries/new/` 投稿、在 `/review/` 核验，`/entries/export/?q=Joplin` 导出当前匹配项。导出分批读库，最终 JSON 仍在内存中组成，首版面向小型词条库。
-- 三种可替换的模块分别通过 `PROJECTWIKI_DISCOVERY_PROVIDER`、`PROJECTWIKI_GROUPING_PROVIDER` 和 `PROJECTWIKI_WORKSPACE_PROVIDER` 指向已安装的受信任 Python 模块。每个模块声明 `PLUGIN_API = 1`。默认提供者的接口见下表。重启进程后生效，无远程动态安装。
+- 各模块通过 `PROJECTWIKI_<大写插件标识>_PROVIDER` 指向已安装的受信任 Python 模块，例如 `PROJECTWIKI_EXTERNAL_PROVIDER`。每个模块声明 `PLUGIN_API = 1`。重启进程后生效，无远程动态安装。
+- [父子插件与数据导入](../41-父子插件与数据导入.md)说明子插件协议、快照字段与查重规则。数据导入可独立启用。原有 `external` 标识与站点配置继续可用。
 - 发现接口 `explore`、`compare`、`search` 的返回值在 [contracts](../wiki/contracts.py) 检查。分组接口 `groups` 要覆盖所有输入成员。展示接口 `presentation` 由 [context](../wiki/context.py) 校验页面壳与结果模板。此处防护覆盖加载、同步调用和关键输出结构，无法隔离恶意代码或所有嵌套模板的异常。测试示例见 [test_runtime](../wiki/test_runtime.py) 和 [test_fallback](../wiki/test_fallback.py)。
 - [工作区](../wiki/workspace.py) 提供主题 CSS、整体框架和结果模板。[偏好注册表](../wiki/preferences.py) 可增加配色、布局及内置分组算法。用户选择保存在此浏览器，与启停能力分开。停用再恢复插件时沿用已有的外观选择。
+
+## 子插件与数据导入接口
+
+网页表单使用会话和 CSRF 保护。子插件注册不接受浏览器指定模块路径。
+
+| 路径 | 表单约定 |
+|---|---|
+| `POST /plugins/children/` | 传 parent 和 action。save 只保留勾选的 enabled 子项，reset 恢复该组。停用父插件后整组不可调用 |
+| `GET /imports/?source=github` | 登录后预览已登记的本地快照，可改为 catalog。每页 20 条，page 翻页 |
+| `POST /imports/` | 传 source 和 1 至 10 个 selected 指纹。服务器复查内容和归属。成功跳转贡献回执，选择失效返回 409，未启用的来源返回 404，快照损坏返回 503 |
 
 ## 组合预设与单独替换
 
@@ -105,7 +116,7 @@ node --check wiki/static/wiki/site.js
 node --check wiki/static/wiki/preferences.js
 ```
 
-网站、迁移与 HTTP 联调 242 项，客户端 22 项。浏览器另有 2 项完整流程，覆盖需求调研与修订对照、预设切换、来源链接检索、个人组合保存和删除、共享分组、人工另存、撤销、关系历史、更换算法、软件分析和无插件投稿、核验与纠错，需本机 Chrome。使用 [Django 临时测试数据库](https://docs.djangoproject.com/en/5.2/topics/testing/tools/#liveservertestcase)，不会给开发站增加投稿。浏览器以预建会话切换角色，窄屏另测预设与表单登录。窄屏是模拟视口，无真实移动设备验证。
+网站、迁移与 HTTP 联调 266 项，客户端 22 项。浏览器另有 3 项完整流程，覆盖子插件启停、双账号导入审核、需求调研与修订对照、预设切换、来源链接检索、个人组合保存和删除、共享分组、人工另存、撤销、关系历史、更换算法、软件分析和无插件投稿、核验与纠错，需本机 Chrome。使用 [Django 临时测试数据库](https://docs.djangoproject.com/en/5.2/topics/testing/tools/#liveservertestcase)，不会给开发站增加投稿。浏览器以预建会话切换角色，窄屏另测预设与表单登录。窄屏是模拟视口，无真实移动设备验证。
 
 ```powershell
 uv run --with playwright python manage.py test checks.browser --noinput

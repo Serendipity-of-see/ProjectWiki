@@ -27,7 +27,9 @@ def site(request):
     workspace = runtime.call(request, "workspace", "presentation", request, validate=_presentation)
     data = {
         "demo": settings.DEMO,
+        "site_version": settings.PROJECTWIKI_VERSION,
         "plugins": providers,
+        "can_import": callable(getattr(providers.get("external"), "load", None)),
         "shell_template": "wiki/core/base.html",
         "layout_template": "wiki/core/results.html",
         **(workspace or {}),

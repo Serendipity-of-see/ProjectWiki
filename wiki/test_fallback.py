@@ -75,7 +75,8 @@ class FallbackTests(TestCase):
                 self.assertTemplateUsed(page, "wiki/core/index.html")
                 self.assertContains(page, "Joplin Backup")
                 self.assertEqual(page.context["q"], "Joplin")
-                self.assertEqual(set(page.context["plugins"]), {"workspace"})
+                self.assertEqual(set(page.context["plugins"]), {"workspace", "external"})
+                self.assertContains(page, 'href="/imports/"')
                 group.assert_not_called()
         self.assertIn("grouping", self.client.get(self.detail).context["plugins"])
 

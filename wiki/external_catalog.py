@@ -1,10 +1,11 @@
-"""Import a local, operator-provided directory of project links."""
+"""Read a directory of project links and optional records, validated by the parent."""
 
 from pathlib import Path
 
-from .external import read_json, snapshot_file
+from .import_contract import read_json, snapshot_file
 
 SOURCE_API = 1
+CHILD_LABEL = "本地项目目录"
 
 
 def snapshot():

@@ -1,12 +1,16 @@
 """Local demo by default. Normal sites require an explicit key and separate database."""
 
 import os
+import tomllib
 from pathlib import Path
 
 from django.core.exceptions import ImproperlyConfigured
 from django.core.management.utils import get_random_secret_key
 
 BASE_DIR = Path(__file__).resolve().parent.parent
+PROJECTWIKI_VERSION = tomllib.loads((BASE_DIR / "pyproject.toml").read_text(encoding="utf8"))[
+    "project"
+]["version"]
 LOCAL = BASE_DIR / ".local"
 DEMO = os.environ.get("PROJECTWIKI_DEMO", "1") == "1"
 DEBUG = DEMO and os.environ.get("PROJECTWIKI_DEBUG", "1") == "1"

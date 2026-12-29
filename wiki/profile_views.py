@@ -8,7 +8,7 @@ from django.http import HttpResponseBadRequest
 from django.shortcuts import redirect, render
 from django.views.decorators.http import require_http_methods, require_POST
 
-from . import browser_options, profiles, runtime
+from . import browser_options, children, profiles, runtime
 from .discovery import selection
 
 
@@ -47,6 +47,7 @@ def overview(request):
 
 
 def reset(request, response):
+    browser_options.write(response, children.COOKIE, None)
     book = profiles.library(request)
     profiles.apply(request, response, book, "site", profiles.site())
     profiles.remember(response, book)
@@ -115,6 +116,7 @@ def plugins(request):
             "wiki/core/plugins.html",
             {
                 "options": runtime.resolve(request)[1],
+                "child_options": children.options(request),
                 "nav": "plugins",
                 "method_options": selection.options(request),
                 **overview(request),

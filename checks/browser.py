@@ -4,6 +4,8 @@ import io
 import json
 import os
 import secrets
+from pathlib import Path
+from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
 from django.conf import settings
@@ -351,6 +353,59 @@ class HandoffBrowserTest(StaticLiveServerTestCase):
             expect(page.locator("main")).to_contain_text("每周三、周五开放")
             expect(page.locator("main")).to_contain_text("修订 2")
             self.pause(1200)
+
+    def test_imports(self):
+        # Ignore any operator-provided snapshots, including when capturing screenshots.
+        title = "Obsidian Sync 的同步历史与版本历史"
+        with (
+            TemporaryDirectory() as root,
+            self.settings(LOCAL=Path(root)),
+            sync_playwright() as driver,
+        ):
+            browser = driver.chromium.launch(channel="chrome", headless=True)
+            self.context = browser.new_context(viewport={"width": 1360, "height": 940})
+            self.page = page = self.context.new_page()
+            page.set_default_timeout(4000)
+            self.role("writer")
+            self.go("/plugins/")
+            group = page.locator('[data-children="external"]')
+            github = group.locator('input[value="github"]')
+            github.uncheck()
+            group.get_by_text("应用子插件").click()
+            expect(github).not_to_be_checked()
+            self.go("/imports/")
+            expect(page.locator("main")).not_to_contain_text("GitHub 公开仓库与问题")
+            expect(page.locator("main")).to_contain_text(title)
+            self.go("/plugins/")
+            group.get_by_text("恢复该组").click()
+            expect(github).to_be_checked()
+            if self.capture:
+                group.screenshot(path=self.output / "children.png")
+            page.locator("nav").get_by_text("数据导入", exact=True).click()
+            self.click("本地项目目录")
+            page.get_by_role("checkbox", name=title).check()
+            self.save("imports")
+            page.set_viewport_size({"width": 390, "height": 844})
+            self.assertLessEqual(page.evaluate("document.documentElement.scrollWidth"), 390)
+            self.click("提交所选资料审核")
+            expect(page.locator("main")).to_contain_text("待核验")
+            self.role(None)
+            self.go("/entries/?q=版本历史")
+            expect(page.locator("main")).not_to_contain_text(title)
+            self.role("reviewer")
+            self.go("/review/")
+            expect(page.locator("main")).to_contain_text(title)
+            self.click("核对无误，接受")
+            expect(page.locator("main")).to_contain_text("暂无待核验")
+            self.role("writer")
+            self.go("/imports/?source=catalog")
+            expect(page.locator("article").filter(has_text=title).locator("input")).to_have_count(0)
+            self.go("/plugins/")
+            self.click("全部停用")
+            self.go("/entries/?q=版本历史")
+            self.click(title)
+            expect(page.locator("main")).to_contain_text("已删除的项目需到版本历史中核对")
+            browser.close()
 
     def test_research(self):
         with patch("wiki.management.commands.load_research._require_demo"):
