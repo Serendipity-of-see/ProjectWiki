@@ -174,10 +174,14 @@ def research(site, query, since):
     try:
         data = request(site, "research", body=serialize(body).encode("utf-8"))
     except ResearchUnavailable:
-        basic = serialize({**query, "mode": "basic"}).encode("utf-8")
+        fallback = {**query, "mode": "basic"}
+        target = fallback.pop("target_version", None)
+        basic = serialize(fallback).encode("utf-8")
         data = request(site, "search", body=basic)
         if data.get("mode") != "basic":
             raise ClientError("站点未返回所请求的基础词条。") from None
+        if target:
+            data["unapplied_target_version"] = target
         return data
     if (
         data.get("mode") != "research"
@@ -418,6 +422,7 @@ def parse_args(argv):
         reader.add_argument("--preset", choices=("user", "developer"), default="user")
         reader.add_argument("--page", type=int, default=1)
     report.add_argument("--since", type=Path, help="上次同站调研的 JSON 文件，仅发送 checkpoint")
+    report.add_argument("--target-version", help="核对具体版本，须用 --candidate 限定一个软件")
     results = commands.add_parser("results", help="查看软件的共享分组、统计与修订来源")
     results.add_argument("slug", help="软件标识")
     relation = commands.add_parser("relation", help="按 UUID 查阅关系历史")
@@ -465,6 +470,14 @@ def main(argv=None):
                 "page": args.page,
             }
             if args.action == "research":
+                if args.target_version:
+                    if (
+                        len(args.candidate) != 1
+                        or not args.target_version.strip()
+                        or len(args.target_version) > 100
+                    ):
+                        raise ClientError("核对版本时请限定一个候选，并填写有效版本。")
+                    query["target_version"] = args.target_version.strip()
                 data = research(args.site, query, args.since)
             else:
                 if args.basic:

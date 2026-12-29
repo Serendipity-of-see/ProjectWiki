@@ -1,0 +1,31 @@
+{
+  "remotely-save": [
+    {
+      "title": "安卓端从 Koofr 拉取约二十个文件后应用退出",
+      "text": "发帖人称通过 Koofr 的 WebDAV 在电脑端首次同步成功，在安卓平板上拉取约二十个文件后应用崩溃。其报告的 Obsidian 版本为 1.8.3，未说明是否涉及大文件。",
+      "url": "https://github.com/remotely-save/remotely-save/issues/967",
+      "date": "2025-01-31",
+      "version": "0.5.25",
+      "tags": ["安卓", "笔记同步", "Obsidian", "WebDAV", "应用退出", "实际使用", "遇到问题"],
+      "kind": "feedback"
+    },
+    {
+      "title": "通过 Yandex.Disk 同步两个大 PDF 附件时安卓端退出",
+      "text": "安卓用户称用 WebDAV 同步到 Yandex.Disk，除两个约 40 至 50 MB 的 PDF 文件外均可同步，处理这两个文件时应用崩溃。Obsidian 版本为 1.7.7。无法据此确定通用文件大小限制。",
+      "url": "https://github.com/remotely-save/remotely-save/issues/968",
+      "date": "2025-01-31",
+      "version": "0.5.25",
+      "tags": ["安卓", "笔记同步", "Obsidian", "WebDAV", "附件", "应用退出", "实际使用", "遇到问题"],
+      "kind": "feedback"
+    },
+    {
+      "title": "较早版本也有安卓端同步大文件时应用退出的记录",
+      "text": "一名安卓 12 用户称此前运行正常，后来通过 WebDAV 同步大文件时应用反复退出，文件均小于 50 MB。其报告的 Obsidian 版本为 1.3.1。未确认与其他版本的报告具有相同原因。",
+      "url": "https://github.com/remotely-save/remotely-save/issues/182",
+      "date": "2022-08-30",
+      "version": "0.3.25",
+      "tags": ["安卓", "笔记同步", "Obsidian", "WebDAV", "附件", "应用退出", "实际使用", "遇到问题"],
+      "kind": "feedback"
+    }
+  ]
+}

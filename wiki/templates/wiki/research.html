@@ -13,10 +13,13 @@
         <a href="?q=安卓手机和电脑不同时在线怎么同步Obsidian笔记">错时同步笔记</a>
         <a href="?q=每月留一份笔记备份&amp;must=monthly">每月保留备份</a>
         <a href="?q=同步&amp;must=offline&amp;must=direct">错时且无第三端</a>
+        <a href="?candidates=remotely-save&amp;target_version=0.5.25">跨社区反馈</a>
+        <a href="?candidates=joplin&amp;target_version=2.14&amp;must=bundled">可暂缓的方向</a>
       </div>
       <label>视角 <select name="preset"><option value="user">找软件</option><option value="developer" {% if preset == 'developer' %}selected{% endif %}>开发参考</option></select></label>
     </div>
     {% for key in candidates %}<input type="hidden" name="candidates" value="{{ key }}">{% endfor %}
+    {% if target_version %}<input name="target_version" type="hidden" value="{{ target_version }}">{% endif %}
     {% for key in prefer %}<input type="hidden" name="prefer" value="{{ key }}">{% endfor %}
     {% if prefer or candidates %}<p>偏好 {{ prefer|join:"、"|default:"无" }} · 限定候选 {{ candidates|join:"、"|default:"无" }} <a href="?{{ unrestricted }}">清除偏好和候选限制</a></p>{% endif %}
     <details {% if must %}open{% endif %}><summary>必须条件{% if must %} · 已选 {{ must|length }} 项{% endif %}</summary>
@@ -28,6 +31,16 @@
     </details>
   </form>
   {% include "wiki/method_notes.html" %}
+  {% if external %}
+  <details open class="panel report">
+    <summary>外部项目线索 · 仅供补查，不参与条件判断</summary>
+    {% for lead in external %}
+    <p><a href="{{ lead.url }}" rel="noreferrer" target="_blank">{{ lead.name }} ↗</a> · {{ lead.origin }} {% if lead.updated_at %} · 快照 {{ lead.updated_at }}{% endif %}
+      {% if lead.slug %} · <a href="{% url 'detail' lead.slug %}">已收录，查看词条</a>{% endif %}
+      <br>{{ lead.summary }}</p>
+    {% endfor %}
+  </details>
+  {% endif %}
   {% if unrecognized %}<p class="notice">未识别条件 {{ unrecognized|join:"、" }}，请复核。</p>{% endif %}
   <div class="row report-tools">
     <h2>{{ total }} 个候选</h2>
@@ -46,6 +59,20 @@
         <strong class="status {{ row.status }}">{% if row.status == 'match' %}符合已选条件{% elif row.status == 'unknown' %}待验证{% elif row.status == 'fail' %}不符合{% else %}候选{% endif %}</strong>
       </div>
       {% if row.summary %}<p>{{ row.summary }}</p>{% endif %}
+      {% if plugins.coverage %}
+      <form class="actions flow" method="get">
+        <input type="hidden" name="candidates" value="{{ row.slug }}">
+        <input type="hidden" name="preset" value="{{ preset }}">
+        {% for term in must %}<input type="hidden" name="must" value="{{ term }}">{% endfor %}
+        {% for term in prefer %}<input type="hidden" name="prefer" value="{{ term }}">{% endfor %}
+        <label>目标版本 <input name="target_version" value="{{ target_version }}" size="12" maxlength="100" placeholder="按原文填写"></label>
+        <button class="outline small">只核对 {{ row.name }}</button>
+      </form>
+      {% if not row.coverage %}<p class="muted">选定条件后逐项判断能否暂缓查证。版本相同也需核对用法。</p>{% endif %}
+      {% endif %}
+      {% for item in row.coverage %}
+      <p class="gap"><strong>{{ item.label }} · {% if item.state == 'enough' %}暂缓重复查证{% elif item.state == 'gap' %}缺少证据{% else %}需要复核{% endif %}</strong><br>{{ item.reason }}</p>
+      {% endfor %}
       {% if row.status != 'candidate' %}<p>{{ row.reason }}</p>{% endif %}
       {% if row.matched %}<p class="muted">命中 {{ row.matched|join:" · " }}</p>{% endif %}
       {% if row.checks %}{% include 'wiki/checks.html' with checks=row.checks %}{% endif %}
@@ -55,6 +82,14 @@
       <div class="field-grid">
         <section>
           <h3>使用反馈{% if row.counts.feedback == None %} · 未统计{% endif %}</h3>
+          {% if row.topics %}
+          <p class="muted">按主题核对本页讨论。同帖、相同正文和已标注的转载合并展示，保留每个出处。</p>
+          {% for topic in row.topics %}
+          <details><summary>{{ topic.topic }} · {{ topic.communities|join:" / " }}</summary>
+          {% for group in topic.discussions %}<p class="gap">{% for ref in group %}<a href="#ref-{{ ref.entry_id }}">{{ ref.title }}</a>{% if not forloop.last %}<br>{% endif %}{% endfor %}</p>{% endfor %}
+          </details>
+          {% endfor %}
+          {% endif %}
           {% if row.signals and row.counts.feedback != None %}
           <div class="signals">{% for label, ids in row.signals.items %}<a class="chip" href="#ref-{{ ids.0 }}">{{ label }} {{ ids|length }}</a>{% endfor %}<small>本页帖子可有多个标签</small></div>
           {% endif %}

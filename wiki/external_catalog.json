@@ -1,0 +1,16 @@
+[
+  {
+    "name": "Obsidian Sync",
+    "url": "https://obsidian.md/sync",
+    "summary": "Obsidian 官方同步服务，可进一步核对版本历史和跨设备同步限制。",
+    "tags": ["笔记同步", "Obsidian", "同步"],
+    "updated_at": "2026-12-29"
+  },
+  {
+    "name": "FolderSync",
+    "url": "https://foldersync.io/",
+    "summary": "面向安卓和桌面的文件夹同步工具，可连接云存储或自托管服务。",
+    "tags": ["同步", "安卓", "Android"],
+    "updated_at": "2026-12-29"
+  }
+]

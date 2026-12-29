@@ -1,5 +1,6 @@
 <details id="ref-{{ ref.entry_id }}" class="field-source" {% if ref.state == 'changed' %}open{% endif %}>
   <summary>
+    {% if target_version %}<span class="chip">{% if ref.applicability == 'exact' %}同版本{% elif ref.applicability == 'different' %}其他版本{% elif ref.applicability == 'unknown' %}版本不明{% else %}未核对版本{% endif %}</span>{% endif %}
     {% if has_previous %}<span class="chip {% if ref.state != 'unchanged' %}amber{% endif %}">{% if ref.state == 'unchanged' %}修订未变{% elif ref.state == 'changed' %}已更正{% else %}本轮新增{% endif %}</span>{% endif %}
     {{ ref.title }}
     <span class="meta">{{ ref.published_at|default:"日期未知" }} · {{ ref.domain }}{% if ref.signals %} · {{ ref.signals|join:" · " }}{% endif %}</span>

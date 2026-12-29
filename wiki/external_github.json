@@ -1,0 +1,16 @@
+[
+  {
+    "name": "vrtmrz/obsidian-livesync",
+    "url": "https://github.com/vrtmrz/obsidian-livesync",
+    "summary": "Self-hosted LiveSync 是 Obsidian 的社区同步插件，可查阅自托管和点对点同步方案。",
+    "tags": ["笔记同步", "同步", "Obsidian", "自托管"],
+    "updated_at": "2026-12-29"
+  },
+  {
+    "name": "remotely-save/remotely-save",
+    "url": "https://github.com/remotely-save/remotely-save",
+    "summary": "Obsidian 的第三方同步插件，支持多个云存储后端。",
+    "tags": ["同步", "Obsidian", "笔记同步", "WebDAV"],
+    "updated_at": "2026-12-29"
+  }
+]

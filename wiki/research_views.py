@@ -23,6 +23,12 @@ INVALID = "修订记录已过期或无法验证，请重新读取当前资料。
 
 class ResearchQuery(Query):
     since = Text(max_length=3800, allow_blank=True, default="")
+    target_version = Text(max_length=100, allow_blank=True, default="")
+
+    def validate(self, attrs):
+        if attrs["target_version"] and len(attrs["candidates"]) != 1:
+            raise ValidationError("核对版本时请限定一个软件标识。")
+        return attrs
 
 
 def _query(request, fields):
@@ -79,6 +85,8 @@ def _display(page):
     for row in page["results"]:
         row["discussions"] = [[refs[key] for key in ids] for ids in row["threads"]]
         row["docs"] = [refs[key] for key in row["documents"]]
+        for topic in row["topics"]:
+            topic["discussions"] = [[refs[key] for key in group] for group in topic["groups"]]
         row["related"] = [r for r in page["relations"] if row["slug"] in (r["source"], r["target"])]
         for discussion in row["discussions"]:
             for ref in discussion:
@@ -96,7 +104,7 @@ def research(request):
         return _remember(request)
     params = request.GET
     fields = {key: params.getlist(key) for key in ("must", "prefer", "candidates")}
-    for key in ("preset", "q", "page"):
+    for key in ("preset", "q", "page", "target_version"):
         if key in params:
             fields[key] = params[key]
     try:
@@ -124,7 +132,7 @@ def research(request):
     clean.pop("page", None)
     clean.pop("download", None)
     unrestricted = clean.copy()
-    for key in ("prefer", "candidates"):
+    for key in ("prefer", "candidates", "target_version"):
         unrestricted.pop(key, None)
     conditions = runtime.discovery_pipeline(request).data.conditions
     keys = {term.key for term in conditions}

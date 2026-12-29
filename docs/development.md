@@ -1,4 +1,4 @@
-# ProjectWiki v0.7 开发说明
+# ProjectWiki v0.8 开发说明
 
 [启动与演示](../README.md) · [客户端操作](../skills/projectwiki/references/client.md) · [导入样例](../wiki/samples.py) · [S31 和 S30](../skills/projectwiki/references/backup.json)
 
@@ -18,7 +18,7 @@ try {
 }
 ```
 
-- 默认清单为 `discovery,grouping,research,workspace`。部署者用 `PROJECTWIKI_PLUGINS` 选择子集。空清单不加载这四个提供者。未配置时使用全部预装插件。
+- 默认清单为 `discovery,grouping,research,community,coverage,external,workspace`。部署者用 `PROJECTWIKI_PLUGINS` 选择子集。空清单不加载这七个提供者。未配置时使用全部预装插件。
 - [需求调研](../39-需求调研与证据复用.md)依赖支持 `METHOD_API = 1` 的发现插件。调研页默认用 `needs`，个人算法和站点自定义算法优先。关闭反馈分组时保留原始资料。通过 `PROJECTWIKI_RESEARCH_PROVIDER` 更换 [讨论聚合实现](../wiki/field_notes.py)。
 - [runtime](../wiki/runtime.py) 先取站点清单和已签名的浏览器选择，再按依赖顺序加载模块。按请求调用，记录失败，缺少发现能力时跳过分组。访客只可提交可选标识。浏览器 Cookie 按主机共享，切换端口不能隔离个人偏好。独立演示请使用不同浏览器配置文件。
 - [basic](../wiki/basic.py) 读取基本记录，不依赖选型、分组或工作区模块。无插件仍可从 `/entries/` 阅读、在 `/entries/new/` 投稿、在 `/review/` 核验，`/entries/export/?q=Joplin` 导出当前匹配项。导出分批读库，最终 JSON 仍在内存中组成，首版面向小型词条库。
@@ -62,7 +62,7 @@ try {
 
 | 动作 | 数据与结果 |
 |---|---|
-| `POST /api/v1/research` | 接受下方检索字段与可选的 `since`，沿用上一页签名的 `checkpoint`。候选通过 `signals`、`threads` 和 `documents` 引用顶层 `evidence`。未变修订省去正文。无效标记返回 400，功能不可用返回 404。网页入口为 `/research/` |
+| `POST /api/v1/research` | 限定一个候选可传 `target_version`。参见[跨社区与版本核对](../40-外部来源与按方向复查.md)。接受下方检索字段与可选的 `since`，沿用上一页签名的 `checkpoint`。候选通过 `signals`、`threads` 和 `documents` 引用顶层 `evidence`。未变修订省去正文。无效标记返回 400，功能不可用返回 404。网页入口为 `/research/` |
 | `POST /api/v1/search` | 可传 `q`、`must`、`prefer`、`candidates`、`preset` 和 `page`。每页至多 12 款。读 `results` 下的 `reason`、`checks`、`claims`、`alternatives` 和 `new_sources`。顶层 `unrecognized` 列出未知和有歧义的条件，开发者另有 `relations`。留意 `methods`、`warnings` 和 `method_notes`。未统计时数量为 `null` |
 | `GET /api/v1/objects/{uuid}?revision=1` | 不传版号则取当前版。链接使用词条 UUID 和词条内的 `number`。不可公开或不存在时返回 404 |
 | `GET /api/v1/software/{slug}/results` | 公开的结果及版本历史。按 `id` 和 `parents` 追踪依赖，原文在 `inputs` 中，只有 `state=active` 的版本可按其适用范围复用 |
@@ -105,7 +105,7 @@ node --check wiki/static/wiki/site.js
 node --check wiki/static/wiki/preferences.js
 ```
 
-网站、迁移与 HTTP 联调 222 项，客户端 22 项。浏览器另有 2 项完整流程，覆盖需求调研与修订对照、预设切换、来源链接检索、个人组合保存和删除、共享分组、人工另存、撤销、关系历史、更换算法、软件分析和无插件投稿、核验与纠错，需本机 Chrome。使用 [Django 临时测试数据库](https://docs.djangoproject.com/en/5.2/topics/testing/tools/#liveservertestcase)，不会给开发站增加投稿。浏览器以预建会话切换角色，窄屏另测预设与表单登录。窄屏是模拟视口，无真实移动设备验证。
+网站、迁移与 HTTP 联调 242 项，客户端 22 项。浏览器另有 2 项完整流程，覆盖需求调研与修订对照、预设切换、来源链接检索、个人组合保存和删除、共享分组、人工另存、撤销、关系历史、更换算法、软件分析和无插件投稿、核验与纠错，需本机 Chrome。使用 [Django 临时测试数据库](https://docs.djangoproject.com/en/5.2/topics/testing/tools/#liveservertestcase)，不会给开发站增加投稿。浏览器以预建会话切换角色，窄屏另测预设与表单登录。窄屏是模拟视口，无真实移动设备验证。
 
 ```powershell
 uv run --with playwright python manage.py test checks.browser --noinput

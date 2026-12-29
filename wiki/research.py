@@ -1,12 +1,13 @@
 """Assemble a read-only page from the discovery snapshot and cite exact source revisions."""
 
+from dataclasses import replace
 from urllib.parse import urlsplit
 from uuid import UUID
 
 from django.conf import settings
 from django.core import signing
 
-from . import contracts, preferences, runtime
+from . import contracts, preferences, research_extensions, runtime
 from .discovery import selection
 from .discovery.methods import choices_for
 from .discovery.projection import citation
@@ -30,7 +31,9 @@ def _validate_page(page):
         if not all(isinstance(item.get(k), str) for k in ("name", "reason", "path_label", "path")):
             raise ValueError("Incomplete research candidate")
         if not isinstance(item.get("alternatives"), list) or not all(
-            isinstance(check.get(k), str) for check in item["checks"] for k in ("label", "verdict")
+            isinstance(check.get(k), str) and isinstance(check.get("required"), bool)
+            for check in item["checks"]
+            for k in ("label", "verdict", "key")
         ):
             raise ValueError("Incomplete candidate checks")
     for link in page["relations"]:
@@ -152,6 +155,7 @@ def _candidate(request, item, product, grouped, known, compact):
         "homepage": product.homepage,
         "summary": product.summary,
         "signals": signals,
+        "topics": research_extensions.topics(request, picked) if grouped and picked else [],
         "threads": threads,
         "documents": [s.entry_id for s in docs],
         "gaps": _gaps(
@@ -165,6 +169,8 @@ def _candidate(request, item, product, grouped, known, compact):
 
 
 def report(request, query, known, *, compact=False):
+    query = dict(query)
+    target = query.pop("target_version", "")
     if "research" not in runtime.active(request):
         return None
     if getattr(runtime.active(request)["discovery"], "METHOD_API", None) != 1:
@@ -175,10 +181,18 @@ def report(request, query, known, *, compact=False):
     ) == "default" and "needs" in choices_for("retrieval"):
         defaults["retrieval"] = "needs"
     pipeline = runtime.discovery_pipeline(request, defaults=defaults)
+    by_slug = {p.slug: p for p in pipeline.data.products}
+    if target and "coverage" in runtime.active(request):
+        pipeline.data = replace(
+            pipeline.data,
+            products=tuple(
+                research_extensions.scoped(request, p, target) for p in by_slug.values()
+            ),
+        )
     page = runtime.call(request, "discovery", "search", validate=_validate_page, **query)
     if page is None:
         return None
-    by_slug = {p.slug: p for p in pipeline.data.products}
+    external = research_extensions.leads(request, query, pipeline.data.products)
     grouped = (
         "grouping" in runtime.active(request) and preferences.current(request)["grouping"] != "off"
     )
@@ -188,10 +202,16 @@ def report(request, query, known, *, compact=False):
         if product is None:
             continue
         row, sources = _candidate(request, item, product, grouped, known, compact)
+        research_extensions.assess(request, product, row, sources, target)
         row["matched"] = pipeline.hints(product, query["q"])
         results.append(row)
         evidence.update((ref["entry_id"], ref) for ref in sources)
     warnings = page.get("warnings", []) + selection.warnings(request)
+    for option in runtime.resolve(request)[1]:
+        if option["key"] in {"coverage", "community", "external"} and option["state"] == "加载失败":
+            warnings.append(f"{option['slot'].title}不可用，请核对原始资料。")
+    if target and "coverage" not in runtime.active(request):
+        warnings.append("版本判断未生效，请手动核查。")
     if "research" not in runtime.active(request):
         warnings.append("反馈聚合失败，未处理的反馈逐条列出。")
     elif not grouped:
@@ -199,6 +219,8 @@ def report(request, query, known, *, compact=False):
     revisions = {key: row["number"] for key, row in evidence.items()}
     return {
         "mode": "research",
+        "target_version": target,
+        "external": external,
         "site": request.build_absolute_uri("/").rstrip("/"),
         "checkpoint": signing.dumps(revisions, salt=SALT, compress=True),
         "results": results,

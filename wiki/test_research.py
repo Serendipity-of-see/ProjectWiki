@@ -1,5 +1,6 @@
 """Exercise the optional research reader on public, versioned demo data."""
 
+from dataclasses import replace
 from io import StringIO
 from unittest.mock import patch
 
@@ -7,6 +8,7 @@ from django.core.management import call_command
 from django.test import Client, TestCase
 
 from . import catalog, workflow
+from .discovery.snapshot import load_dataset
 from .discovery.types import Source
 from .field_notes import summarize
 from .models import Entry, Revision
@@ -165,6 +167,88 @@ class ResearchTests(TestCase):
                 [key for ids in row["threads"] for key in ids],
                 [ref["entry_id"] for ref in safe["evidence"] if ref["kind"] == "feedback"],
             )
+
+    def test_target_version_limits_reuse_to_the_selected_release(self):
+        query = dict(candidates=["joplin"], must=["bundled"])
+        before = self.api(**query, target_version="2.14")
+        row = before["results"][0]
+        self.assertEqual(row["coverage"][0]["state"], "enough")
+        self.assertEqual(row["status"], "match")
+        changed = self.api(**query, target_version="3", since=before["checkpoint"])
+        self.assertEqual(changed["results"][0]["status"], "unknown")
+        self.assertEqual(changed["results"][0]["coverage"][0]["state"], "recheck")
+        self.assertTrue(
+            any(
+                r["state"] == "unchanged" and r["applicability"] == "different"
+                for r in changed["evidence"]
+            )
+        )
+        self.assertEqual(
+            self.client.post(
+                API, {"target_version": "3"}, content_type="application/json"
+            ).status_code,
+            400,
+        )
+
+    def test_target_release_takes_priority_before_ranking(self):
+        data = load_dataset()
+        product = next(p for p in data.products if p.slug == "joplin")
+        original = next(c for c in product.claims if c.condition == "bundled")
+        old = replace(original, entry_id="prior", version="1.0", text="旧判断")
+        product = replace(product, claims=(old, original))
+        with patch(
+            "wiki.discovery.snapshot.load_dataset", return_value=replace(data, products=(product,))
+        ):
+            row = self.api(candidates=["joplin"], must=["bundled"], target_version="2.14")[
+                "results"
+            ][0]
+        self.assertEqual(row["checks"][0]["claims"], [original.entry_id])
+        self.assertEqual(row["coverage"][0]["state"], "enough")
+
+    def test_policy_cannot_pause_for_mismatched_evidence(self):
+        with (
+            patch("wiki.coverage_policy.applicability", return_value="different"),
+            patch(
+                "wiki.coverage_policy.evaluate",
+                return_value=[
+                    {"key": "bundled", "state": "enough", "reason": "bad", "evidence": ["foreign"]}
+                ],
+            ),
+            self.assertLogs("wiki.runtime", "WARNING"),
+        ):
+            row = self.api(candidates=["joplin"], must=["bundled"], target_version="3")["results"][
+                0
+            ]
+        self.assertFalse(row["coverage"])
+        self.assertEqual(row["status"], "unknown")
+
+    def test_external_is_separate_and_switchable(self):
+        page = self.api(q=NEED)
+        self.assertTrue(any("livesync" in x["url"] for x in page["external"]))
+        self.client.post("/plugins/", {"action": "save", "enabled": ["discovery", "research"]})
+        with patch("wiki.external.discover") as discover:
+            basic = self.api(q=NEED)
+            discover.assert_not_called()
+        self.assertFalse(basic["external"])
+        self.assertEqual(page["evidence"], basic["evidence"])
+        self.assertEqual(
+            self.api(candidates=["joplin"], must=["bundled"], target_version="3")["results"][0][
+                "status"
+            ],
+            "unknown",
+        )
+
+    def test_cross_community_and_old_versions_keep_exact_references(self):
+        with patch("wiki.management.commands.load_research._require_demo"):
+            call_command("load_research", apply=True, community=True, stdout=StringIO())
+        query = dict(candidates=["remotely-save"], target_version="0.5.25")
+        data = self.api(**query)
+        refs = {r["entry_id"]: r for r in data["evidence"]}
+        topic = next(t for t in data["results"][0]["topics"] if t["topic"] == "WebDAV 同步")
+        self.assertEqual(topic["communities"], ["forum.obsidian.md", "github.com"])
+        states = {refs[key]["applicability"] for group in topic["groups"] for key in group}
+        self.assertEqual(states, {"exact", "different", "unknown"})
+        self.assertContains(self.client.get(WEB, query), "其他版本")
 
     def test_empty_results_bad_tokens_and_basic_mode(self):
         empty = self.api(candidates=["absent"])

@@ -52,6 +52,19 @@ class SkillHttpTest(LiveServerTestCase):
         for ref in after["evidence"]:
             self.assertEqual(ref["state"], "unchanged")
             self.assertNotIn("text", ref)
+        target = json.loads(
+            self.invoke(
+                "research",
+                "Joplin",
+                "--candidate",
+                "joplin",
+                "--must",
+                "bundled",
+                "--target-version",
+                "2.14",
+            )
+        )
+        self.assertEqual(target["results"][0]["coverage"][0]["state"], "enough")
 
     def test_public_results_and_relations_use_exact_ids_and_no_login(self):
         editor = account("editor", "edit_analysis")

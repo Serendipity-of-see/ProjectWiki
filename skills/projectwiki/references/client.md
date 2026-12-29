@@ -13,6 +13,15 @@ python -X utf8 -B -S $client --help
 
 联网操作在命令名前指定 `--site`，只填协议、域名和可选端口。远端须用 HTTPS。本机 HTTP 限 `127.0.0.1`、`localhost` 或 `[::1]`。客户端直连指定站点，不跟随重定向。站点不可达时继续独立调研，说明哪些站内记录未能核对。
 
+## 核对版本和调研方向
+
+```powershell
+python -X utf8 -B -S $client --site $site research --candidate joplin --must bundled --target-version 2.14
+python -X utf8 -B -S $client --site $site research --candidate remotely-save --target-version 0.5.25
+```
+
+版本仅应用于一个明确候选。对照每项 `coverage` 的 `key`、`state`、`reason` 和 `evidence`。只有 `enough` 表示本方向可以暂缓。基础模式的 `unapplied_target_version` 需要手工查证。无候选限制的关键词查询第一页还可返回独立的 `external` 线索。此功能需要 v0.8 站点。
+
 ## 追踪同一批证据
 
 在站点允许范围内，先用 `research` 从公开需求找候选，同时搜索站外项目和一手反馈。这个命令只查询指定站点，不会替你访问外部来源。它接受 `search` 的公开检索词、硬条件、偏好、候选、视角和页码参数，不接受 `--basic`。

@@ -30,7 +30,10 @@ class FallbackTests(TestCase):
         self.assertTemplateUsed(page, "wiki/core/base.html")
         self.assertContains(page, "加载失败")
         self.assertContains(page, 'name="csrfmiddlewaretoken"')
-        self.assertEqual(set(page.context["plugins"]), {"discovery", "grouping", "research"})
+        self.assertEqual(
+            set(page.context["plugins"]),
+            {"discovery", "grouping", "research", "community", "coverage", "external"},
+        )
         options = {item["key"]: item for item in page.context["options"]}
         self.assertTrue(options["workspace"]["selected"])
         self.assertTemplateUsed(self.client.get("/plugins/"), "wiki/workspace.html")

@@ -91,7 +91,14 @@ _BUILTINS = {
     "discovery": "wiki.catalog",
     "grouping": "wiki.grouping",
     "research": "wiki.field_notes",
+    "community": "wiki.communities",
+    "coverage": "wiki.coverage_policy",
+    "external": "wiki.external",
     "workspace": "wiki.workspace",
+}
+PROJECTWIKI_EXTERNAL_SOURCES = {
+    "github": "wiki.external_github",
+    "catalog": "wiki.external_catalog",
 }
 _ENABLED = {x.strip() for x in os.getenv("PROJECTWIKI_PLUGINS", ",".join(_BUILTINS)).split(",")}
 PROJECTWIKI_PLUGINS = {
@@ -144,13 +151,29 @@ PROJECTWIKI_PROFILES = {
     "user": {
         "label": "普通用户",
         "description": "按需求筛选软件，查看同一功能下的使用反馈。",
-        "enabled": ["discovery", "grouping", "research", "workspace"],
+        "enabled": [
+            "discovery",
+            "grouping",
+            "research",
+            "community",
+            "coverage",
+            "external",
+            "workspace",
+        ],
         "grouping": "feature",
     },
     "developer": {
         "label": "开发者",
         "description": "用仓库路径找项目，追溯组件关系和原始讨论。",
-        "enabled": ["discovery", "grouping", "research", "workspace"],
+        "enabled": [
+            "discovery",
+            "grouping",
+            "research",
+            "community",
+            "coverage",
+            "external",
+            "workspace",
+        ],
         "view": "developer",
         "methods": {"classification": "usage", "retrieval": "references"},
         "layout": "grid",

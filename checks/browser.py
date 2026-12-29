@@ -354,7 +354,7 @@ class HandoffBrowserTest(StaticLiveServerTestCase):
 
     def test_research(self):
         with patch("wiki.management.commands.load_research._require_demo"):
-            call_command("load_research", apply=True, stdout=io.StringIO())
+            call_command("load_research", apply=True, community=True, stdout=io.StringIO())
         with sync_playwright() as driver:
             browser = driver.chromium.launch(channel="chrome", headless=True)
             self.page = browser.new_page(viewport={"width": 1360, "height": 940})
@@ -365,6 +365,13 @@ class HandoffBrowserTest(StaticLiveServerTestCase):
             self.assertLessEqual(self.page.evaluate("document.documentElement.scrollWidth"), 390)
             self.click("清除对照")
             expect(self.page.get_by_text("记住本页修订", exact=True)).to_be_visible()
+            self.click("跨社区反馈")
+            expect(self.page.get_by_text("其他版本", exact=True).first).to_be_visible()
+            self.click("可暂缓的方向")
+            expect(self.page.get_by_text("· 暂缓重复查证", exact=False).first).to_be_visible()
+            self.page.locator('.report input[name="target_version"]').fill("3")
+            self.click("只核对 Joplin")
+            expect(self.page.locator(".report .status")).to_have_text("待验证")
             browser.close()
 
     def research(self):

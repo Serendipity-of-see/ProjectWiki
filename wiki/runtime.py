@@ -40,6 +40,24 @@ SLOTS = {
         ("summarize",),
         ("discovery",),
     ),
+    "community": Capability(
+        "跨社区反馈",
+        "按主题串联不同社区的讨论，保留每条出处。",
+        ("aggregate",),
+        ("research", "grouping"),
+    ),
+    "coverage": Capability(
+        "版本与补查建议",
+        "逐项判断当前用法的证据能否复用。",
+        ("evaluate", "applicability"),
+        ("research",),
+    ),
+    "external": Capability(
+        "外部项目来源",
+        "从仓库和同类项目快照中找线索，独立于已审核资料。",
+        ("discover",),
+        ("research",),
+    ),
     "workspace": Capability(
         "工作区外观", "提供专业工作区、配色主题及列表和卡片布局。", ("presentation",)
     ),

@@ -8,7 +8,7 @@ PLUGIN_API = 1
 SIGNALS = ("持续使用", "遇到问题", "放弃使用", "后续回访", "实际使用")
 
 
-def _thread(source):
+def discussion_key(source):
     parts = urlsplit(source.url)
     host = parts.hostname or ""
     if match := re.fullmatch(r"/t/(?:(?!\d+/)[^/]+/)?(\d+)(?:/\d+)?/?", parts.path):
@@ -25,7 +25,7 @@ def summarize(feedback):
     """Refer only to input IDs. The caller owns text, revision numbers and links."""
     signals, threads = defaultdict(list), defaultdict(list)
     for row in sorted(feedback, key=lambda s: s.published_at, reverse=True):
-        threads[_thread(row)].append(row)
+        threads[discussion_key(row)].append(row)
         for label in SIGNALS:
             if label in row.tags:
                 signals[label].append(row.entry_id)

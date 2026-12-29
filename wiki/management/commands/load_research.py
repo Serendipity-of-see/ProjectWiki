@@ -18,6 +18,7 @@ from wiki.models import Entity, Entry, Revision, Software
 from wiki.software_types import SoftwareSource
 
 CASE = Path(__file__).resolve().parents[2] / "research_sync.json"
+COMMUNITY = CASE.with_name("research_community.json")
 REASON = "演示预载，非人工审核。请按原文链接核对使用条件、日期和版本。"
 
 
@@ -126,6 +127,7 @@ class Command(BaseCommand):
 
     def add_arguments(self, parser):
         parser.add_argument("--apply", action="store_true")
+        parser.add_argument("--community", action="store_true", help="同时载入跨社区回访及问题样本")
 
     def handle(self, *args, **options):
         _require_demo()
@@ -134,6 +136,9 @@ class Command(BaseCommand):
             case = json.loads(CASE.read_text(encoding="utf-8"))
             if not isinstance(case, dict) or not case:
                 raise CommandError("内置调研包格式错误。")
+            if options["community"]:
+                for slug, rows in json.loads(COMMUNITY.read_text(encoding="utf-8")).items():
+                    case[slug]["sources"].extend(rows)
             with transaction.atomic() if apply else nullcontext():
                 author = User.objects.get(username="editor", is_active=True)
                 reviewer = User.objects.get(username="reviewer", is_active=True)
