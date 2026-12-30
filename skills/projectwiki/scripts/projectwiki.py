@@ -167,6 +167,45 @@ def read_checkpoint(path, site):
     return checkpoint(data, site)
 
 
+def analyze(site, text):
+    """Read suggestions only. Never chain model output into a query or contribution."""
+    if not valid_text(text, 600):
+        raise ClientError("请提供 1 至 600 字的公开需求。")
+    data = request(site, "analyze", body=serialize({"text": text}).encode("utf-8"))
+    if (
+        data.keys() != {"mode", "items", "warnings", "producers"}
+        or data["mode"] != "analysis"
+        or not isinstance(data["items"], list)
+        or len(data["items"]) > 8
+        or any(
+            not isinstance(messages, list)
+            or len(messages) > 32
+            or not all(valid_text(message, 600) for message in messages)
+            for messages in (data["warnings"], data["producers"])
+        )
+    ):
+        raise ClientError("需求分析响应格式无效，请手动核对。")
+    for item in data["items"]:
+        if (
+            not isinstance(item, dict)
+            or item.keys() != {"phrase", "required", "key", "label"}
+            or not valid_text(item["phrase"])
+            or item["phrase"] not in text
+            or type(item["required"]) is not bool
+            or not isinstance(item["key"], str)
+        ):
+            raise ClientError("无法核对需求片段或条件标识，请手动核对。")
+        if item["key"]:
+            valid = bool(
+                re.fullmatch(r"[A-Za-z0-9_][A-Za-z0-9_-]{0,79}", item["key"])
+            ) and valid_text(item["label"], 180)
+        else:
+            valid = item["label"] in ("", item["phrase"])
+        if not valid:
+            raise ClientError("响应中的条件标识或名称无效，请手动核对。")
+    return data
+
+
 def research(site, query, since):
     body = dict(query)
     if since is not None:
@@ -526,6 +565,8 @@ def parse_args(argv):
         "--site", type=site_origin, help="站点根地址，远端仅限 HTTPS。离线 preview 可省略"
     )
     commands = parser.add_subparsers(dest="action", required=True)
+    analysis = commands.add_parser("analyze", help="向指定站点请求拆分公开需求，仅返回条件建议")
+    analysis.add_argument("text", help="1 至 600 字的公开需求")
     search = commands.add_parser("search", help="匿名查询，只输入公开条件")
     report = commands.add_parser("research", help="匿名查找候选、使用反馈和待补证据")
     for reader in (search, report):
@@ -576,7 +617,9 @@ def main(argv=None):
             raise ClientError(
                 "需要用户直接操作交互终端。可用 preview 离线核对，或前往网站手动操作。"
             )
-        if args.action in ("research", "search"):
+        if args.action == "analyze":
+            print(serialize(analyze(args.site, args.text)))
+        elif args.action in ("research", "search"):
             query = {
                 "q": args.q,
                 "must": args.must,

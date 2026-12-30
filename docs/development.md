@@ -1,4 +1,6 @@
-# ProjectWiki v0.13 开发说明
+# ProjectWiki v0.14 开发说明
+
+见[分析插件接口与模型配置](../46-可替换的AI分析插件.md)。公开的 `POST /api/v1/analyze` 使用站内规则。维护者用 `analyze_material --use-models` 分别替换拆解、对齐和分类，结果只作建议。
 
 [启动与演示](../README.md) · [客户端操作](../skills/projectwiki/references/client.md) · [导入样例](../wiki/samples.py) · [S31 和 S30](../skills/projectwiki/references/backup.json)
 

@@ -52,6 +52,11 @@ SLOTS = {
         ("evaluate", "applicability"),
         ("research",),
     ),
+    "analysis": Capability(
+        "AI 分析助手",
+        "拆分需求、匹配功能、提示反馈类别。网页默认使用离线规则，模型由站点命令调用。",
+        ("analyze",),
+    ),
     "external": Capability(
         "数据导入",
         "通过网站适配器读取外部线索，预览、查重并选择原始资料送审。",

@@ -97,8 +97,22 @@ _BUILTINS = {
     "research": "wiki.field_notes",
     "community": "wiki.communities",
     "coverage": "wiki.coverage_policy",
+    "analysis": "wiki.ai_rules",
     "external": "wiki.external",
     "workspace": "wiki.workspace",
+}
+# Anonymous requests only invoke the offline provider. Model calls are operator-only.
+PROJECTWIKI_AI_PROVIDERS = {
+    "ollama": "wiki.ai_providers.ollama",
+    "deepseek": "wiki.ai_providers.deepseek",
+}
+PROJECTWIKI_AI_TASKS = {
+    task: (
+        os.getenv(f"PROJECTWIKI_AI_{task.upper()}_PROVIDER", "rules"),
+        os.getenv(f"PROJECTWIKI_AI_{task.upper()}_MODEL", ""),
+        os.getenv(f"PROJECTWIKI_AI_{task.upper()}_VERSION", "1"),
+    )
+    for task in ("decompose", "align", "classify")
 }
 # Curated aliases only. Never infer a repository from a product name or a comment.
 PROJECTWIKI_SOURCE_ALIASES = {
@@ -185,6 +199,7 @@ PROJECTWIKI_PROFILES = {
             "research",
             "community",
             "coverage",
+            "analysis",
             "external",
             "workspace",
         ],
@@ -199,6 +214,7 @@ PROJECTWIKI_PROFILES = {
             "research",
             "community",
             "coverage",
+            "analysis",
             "external",
             "workspace",
         ],

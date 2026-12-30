@@ -55,6 +55,20 @@ class LocalSite(BaseHTTPRequestHandler):
             return
         if self.server.mode == "echo":
             response = {"error": auth}
+        elif self.path == "/api/v1/analyze":
+            response = {
+                "mode": "analysis",
+                "items": [
+                    {"phrase": "按月保留", "required": True, "key": "monthly", "label": "按月保留"},
+                    {"phrase": "额外提醒", "required": False, "key": "", "label": ""},
+                ],
+                "producers": ["rules"],
+                "warnings": ["请确认未匹配的需求。"],
+            }
+            if isinstance(self.server.mode, dict):
+                response["items"][0].update(self.server.mode)
+            elif self.server.mode == "malformed":
+                response["producers"] = [1]
         elif self.path == "/api/v1/research":
             if self.server.mode in ("missing", "refused"):
                 self.send_response(404 if self.server.mode == "missing" else 403)
@@ -134,6 +148,34 @@ class ClientTest(unittest.TestCase):
         self.assertEqual(result, expected, output)
         self.prompted = prompt.called
         return output
+
+    def test_analyze_only_reads_suggestions(self):
+        text = "必须按月保留，最好额外提醒"
+        data = json.loads(self.invoke("analyze", text, tty=False))
+        self.assertEqual([item["key"] for item in data["items"]], ["monthly", ""])
+        self.assertFalse(self.prompted)
+        self.assertEqual(len(self.calls), 1)
+        self.assertEqual(self.calls[0][:3], ("POST", "/api/v1/analyze", None))
+        self.assertEqual(json.loads(self.calls[0][3]), {"text": text})
+
+    def test_analyze_rejects_invented_conditions_or_malformed_responses(self):
+        for text in (" ", "测" * 601):
+            self.invoke("analyze", text, expected=1)
+        self.assertFalse(self.calls)
+        for mode in (
+            "malformed",
+            {"key": "--collect"},
+            {"key": "../x"},
+            {"required": 1},
+            {"phrase": "未出现在需求中"},
+            {"action": "search"},
+            {"label": None},
+        ):
+            with self.subTest(mode=mode):
+                self.server.mode = mode
+                output = self.invoke("analyze", "按月保留与额外提醒", expected=1)
+                self.assertNotIn("monthly", output)
+                self.assertNotIn("--collect", output)
 
     def test_queries_are_anonymous_and_preserve_conditions(self):
         out = self.invoke(

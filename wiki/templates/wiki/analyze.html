@@ -1,0 +1,31 @@
+{% extends shell_template %}
+{% load static %}
+{% block title %}拆解需求{% endblock %}
+{% block styles %}<link rel="stylesheet" href="{% static 'wiki/research.css' %}">{% endblock %}
+{% block main %}
+<div class="research">
+  <div class="row"><h1>拆解需求</h1><a href="{% url 'research' %}">返回需求调研</a></div>
+  <form class="panel question" method="post">
+    {% csrf_token %}
+    <label for="need">描述要完成的任务，区分必须满足的条件和偏好</label>
+    <textarea id="need" name="text" required rows="4" style="width:100%;margin:12px 0" maxlength="600" placeholder="必须按月保留，最好长期恢复附件">{{ text }}</textarea>
+    {% if error %}<p role="alert">{{ error }}</p>{% endif %}
+    <div class="row"><button class="primary">分析需求</button><span class="muted">站内规则分析 · 不调用外部模型</span></div>
+  </form>
+  {% if suggestions %}
+    <form method="get" action="{% url 'research' %}" class="panel report">
+      <h2>核对条件</h2>
+      <p>对照原文勾选要用于调研的条件。未匹配的部分仍需自行核对。</p>
+      {% for warning in suggestions.warnings %}<p class="notice">{{ warning }}</p>{% endfor %}
+      {% for item in suggestions.items %}
+        <div class="follow-up">
+          <div>{{ item.phrase }}</div>
+          {% if item.key %}<label><input type="checkbox" name="{% if item.required %}must{% else %}prefer{% endif %}" value="{{ item.key }}"> {% if item.required %}必须{% else %}偏好{% endif %} · {{ item.label }}</label>
+          {% else %}<div class="muted">未匹配到唯一条件</div>{% endif %}
+        </div>
+      {% endfor %}
+      <div class="row"><button class="primary">用所选条件调研</button><span class="muted">{{ suggestions.producers|join:" · " }}</span></div>
+    </form>
+  {% endif %}
+</div>
+{% endblock %}

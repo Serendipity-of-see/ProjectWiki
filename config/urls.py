@@ -3,6 +3,7 @@ from django.contrib.auth import views as auth
 from django.urls import path
 
 from wiki import (
+    analysis_views,
     api,
     artifact_views,
     basic,
@@ -21,6 +22,8 @@ urlpatterns = [
     path("admin/", admin.site.urls),
     path("", views.explore, name="explore"),
     path("research/", research_views.research, name="research"),
+    path("api/v1/analyze", analysis_views.analyze_api, name="analyze_api"),
+    path("research/analyze/", analysis_views.analyze_form, name="analyze_form"),
     path("api/v1/research", research_views.research_api, name="research_api"),
     path("plugins/", profile_views.plugins, name="plugins"),
     path("plugins/children/", child_views.save, name="child_settings"),

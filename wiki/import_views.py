@@ -16,6 +16,7 @@ from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_http_methods
 
 from . import children, collection, intake, runtime, scouting
+from .analysis import Session
 from .import_contract import checked
 
 logger = logging.getLogger(__name__)
@@ -166,6 +167,20 @@ def _preview(request, context, parent, adapter, discovery):
             or (mode == "signals" and i.get("signal"))
         ]
     context["page"] = Paginator(items, 20).get_page(request.GET.get("page"))
+    if rules := runtime.active(request).get("analysis"):
+        session = Session(rules, read_cache=True)
+        for item in context["page"]:
+            if item.get("thread", {}).get("role") == "participant" and item["status"] in {
+                "new",
+                "changed",
+            }:
+                try:
+                    item["classification"] = session.classify(item["text"])
+                except runtime.PROPAGATE:
+                    raise
+                except Exception:
+                    context["classification_failed"] = True
+                    break
     context["can_submit"] = any(item["status"] in {"new", "changed"} for item in context["page"])
     context["available"] = counts["new"] + counts["changed"]
     return render(request, "wiki/imports.html", context, status=409 if posting else 200)

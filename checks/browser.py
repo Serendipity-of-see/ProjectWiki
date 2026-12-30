@@ -430,6 +430,7 @@ class HandoffBrowserTest(StaticLiveServerTestCase):
                 json.dumps(discussion()), encoding="utf8"
             )
             self.go("/imports/?source=github&filter=signals")
+            expect(page.locator("main")).to_contain_text("分类建议 · 持续使用")
             expect(page.locator("main")).to_contain_text("放弃使用线索")
             self.save("threads")
             page.set_viewport_size({"width": 390, "height": 844})
@@ -473,6 +474,17 @@ class HandoffBrowserTest(StaticLiveServerTestCase):
             if self.capture:
                 self.page.set_viewport_size({"width": 1024, "height": 850})
                 plan.screenshot(path=self.output / "follow-up.png")
+            self.click("拆解需求")
+            self.page.locator("#need").fill(
+                "必须按月保留，最好长期恢复附件，还要能在手表上离线编辑"
+            )
+            self.click("分析需求")
+            expect(self.page.locator("main")).to_contain_text("未匹配到唯一条件")
+            self.page.locator('input[value="monthly"]').check()
+            self.page.locator('input[value="attachments"]').check()
+            self.save("analyze")
+            self.click("用所选条件调研")
+            expect(self.page.locator('input[name="must"][value="monthly"]').first).to_be_checked()
             browser.close()
 
     def research(self):

@@ -32,7 +32,7 @@ class FallbackTests(TestCase):
         self.assertContains(page, 'name="csrfmiddlewaretoken"')
         self.assertEqual(
             set(page.context["plugins"]),
-            {"discovery", "grouping", "research", "community", "coverage", "external"},
+            {"discovery", "grouping", "research", "community", "coverage", "external", "analysis"},
         )
         options = {item["key"]: item for item in page.context["options"]}
         self.assertTrue(options["workspace"]["selected"])
@@ -75,7 +75,10 @@ class FallbackTests(TestCase):
                 self.assertTemplateUsed(page, "wiki/core/index.html")
                 self.assertContains(page, "Joplin Backup")
                 self.assertEqual(page.context["q"], "Joplin")
-                self.assertEqual(set(page.context["plugins"]), {"workspace", "external"})
+                # Feedback analysis remains usable independently of catalog discovery.
+                self.assertEqual(
+                    set(page.context["plugins"]), {"workspace", "external", "analysis"}
+                )
                 self.assertContains(page, 'href="/imports/"')
                 group.assert_not_called()
         self.assertIn("grouping", self.client.get(self.detail).context["plugins"])

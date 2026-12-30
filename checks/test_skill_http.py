@@ -25,6 +25,15 @@ class Terminal(io.StringIO):
 
 
 class SkillHttpTest(LiveServerTestCase):
+    def test_analyze_offline(self):
+        populate(account("editor", "edit_analysis"), account("reviewer", "review_source"))
+        self.token = Token.objects.create(user=account("agent")).key
+        result = json.loads(self.invoke("analyze", "必须按月保留，最好长期恢复附件"))
+        self.assertEqual(
+            [(i["key"], i["required"]) for i in result["items"]],
+            [("monthly", True), ("attachments", False)],
+        )
+
     def invoke(self, *args, answers="", authenticated=False):
         with (
             patch("sys.stdin", Terminal(answers)),

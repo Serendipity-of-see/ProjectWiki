@@ -12,6 +12,7 @@
   {% if failed %}<p role="alert">无法读取该来源快照，未提交任何资料。请更换来源或联系站点维护者检查快照。</p>{% endif %}
   {% if filters %}
   {% if signals_failed %}<p role="alert">使用线索分析不可用，仍可核对原文。</p>{% endif %}
+  {% if classification_failed %}<p role="alert">分类建议暂不可用，仍可手动核对。</p>{% endif %}
   {% if thread_url %}<p>当前讨论 · <a href="{{ thread_url }}" rel="noreferrer" target="_blank">打开主帖</a> · <a href="?source={{ source }}">返回全部资料</a></p>{% endif %}
   <p class="muted">共 {{ total }} 条材料，其中 {{ available }} 条可送审。{% if plugins.discovery %}仅按唯一匹配的项目主页关联软件。{% else %}软件发现已停用。{% endif %}其余资料按普通词条提交，不会自动建立软件。</p>
   <div class="actions flow" style="flex-wrap:wrap">{% for key,label,count in filters %}
@@ -41,6 +42,12 @@
         <p style="white-space:pre-wrap"><strong>拟更正 · </strong>{{ change.after|default:"未填写" }}</p>
       {% empty %}<p style="white-space:pre-wrap">{{ item.text }}</p>{% endfor %}
       <a href="{{ item.url }}" target="_blank" rel="noreferrer">{{ item.url }} ↗</a>
+      {% if item.classification.labels %}
+        <div class="notice"><strong>分类建议 · {{ item.classification.labels|join:" / " }}</strong>
+          <p>{{ item.classification.quote }}</p>
+          <small>{{ item.classification.producer }} · 仅供核对，不自动标注</small>
+        </div>
+      {% endif %}
       {% if item.feedback_options %}
         {% if item.status == 'changed' %}<p>请核对旧标签是否仍符合正文。重新标注会替换旧的使用情况标签，保留其他标签。</p>{% endif %}
         <p><label>核对原文后标注一手反馈
