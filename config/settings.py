@@ -105,6 +105,13 @@ _BUILTINS = {
 # Anonymous requests only invoke the offline provider. Model calls are operator-only.
 PROJECTWIKI_SEMANTIC_PLUGINS = {"similar": "wiki.similar_needs"}
 PROJECTWIKI_INDEX_PLUGINS = {"fulltext": "wiki.fulltext_index", "vector": "wiki.vector_index"}
+PROJECTWIKI_EMBEDDING_ADAPTER = os.environ.get(
+    "PROJECTWIKI_EMBEDDING_ADAPTER", "wiki.local_embedding"
+)
+PROJECTWIKI_EMBEDDING_MODEL = os.environ.get("PROJECTWIKI_EMBEDDING_MODEL", "")
+PROJECTWIKI_EMBEDDING_VERSION = os.environ.get("PROJECTWIKI_EMBEDDING_VERSION", "")
+if PROJECTWIKI_EMBEDDING_MODEL or PROJECTWIKI_EMBEDDING_VERSION:
+    PROJECTWIKI_INDEX_PLUGINS["embedding"] = "wiki.embedding_index"
 # Narrow, reviewed equivalences. Search aliases alone do not authorize substitution.
 PROJECTWIKI_EQUIVALENT_PHRASES = {
     "monthly": ("按月保留", "每月留一份", "每月保留一份", "每个月保存一份备份"),

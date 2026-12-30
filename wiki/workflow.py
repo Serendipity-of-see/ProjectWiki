@@ -17,6 +17,7 @@ from .entry_types import (
     legacy_adapter,
     valid_attributes,
 )
+from .index_updates import revision_changed
 from .inputs import Contribution, Source, source_identity
 from .models import Entity, Entry, Review, Revision, Submission
 
@@ -282,6 +283,7 @@ def _replace_current(entry, revision, *, keep_old=True, **changes):
         from .artifacts import inputs_changed
 
         inputs_changed(entry, entry.current_id, revision.pk)
+    revision_changed(entry, revision.pk)
     # Do not leave an unreviewable proposal in the active queue.
     entry.revisions.filter(status="pending", base=revision.base).update(status="superseded")
 
@@ -387,6 +389,7 @@ def _review_current(user, revision, action):
         from .artifacts import inputs_changed
 
         inputs_changed(entry, revision.pk, None)
+        revision_changed(entry, None)
         return
     if user.pk == revision.author_id or revision.reviews.filter(user=user).exists():
         raise PermissionDenied("请由提交人和既有审核人以外的人员独立复核。")

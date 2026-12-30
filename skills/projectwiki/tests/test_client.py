@@ -55,6 +55,8 @@ class LocalSite(BaseHTTPRequestHandler):
             return
         if self.server.mode == "echo":
             response = {"error": auth}
+        elif self.path == "/api/v1/history":
+            response = self.server.mode
         elif self.path == "/api/v1/analyze":
             response = {
                 "mode": "analysis",
@@ -148,6 +150,73 @@ class ClientTest(unittest.TestCase):
         self.assertEqual(result, expected, output)
         self.prompted = prompt.called
         return output
+
+    def test_history_is_anonymous_and_display_only(self):
+        row = dict(
+            kind="feedback",
+            id="a",
+            title="同步",
+            excerpt="使用半年",
+            href="/entries/a/?revision=2",
+            software="backup",
+            revision_ids=[2],
+            producer="",
+        )
+        self.server.mode = dict(mode="history", results=[row], warnings=[])
+        for kind, args in (("all", []), ("feedback", ["--kind", "feedback"])):
+            self.calls.clear()
+            self.assertEqual(
+                json.loads(self.invoke("history", "同步", *args, tty=False)), self.server.mode
+            )
+            self.assertFalse(self.prompted)
+            self.assertEqual(len(self.calls), 1)
+            self.assertEqual(self.calls[0][:3], ("POST", "/api/v1/history", None))
+            self.assertEqual(json.loads(self.calls[0][3]), {"q": "同步", "kind": kind})
+
+    def test_history_rejects_invalid_results(self):
+        for query in (" ", "x" * 241):
+            self.invoke("history", query, expected=1)
+        self.assertFalse(self.calls)
+        row = dict(
+            kind="artifact",
+            id="a",
+            title="测试线索",
+            excerpt="摘要",
+            href="/results/#a",
+            software="",
+            revision_ids=[1],
+            producer="plugin",
+        )
+        data = dict(mode="history", results=[row], warnings=["核对原文"])
+        malformed = [
+            dict(data, results=[row] * 31),
+            dict(data, mode="research"),
+            dict(data, warnings=[1]),
+            dict(data, action="stop"),
+            dict(data, results=[None]),
+        ]
+        for update in (
+            dict(href="//other"),
+            dict(href="/\\other"),
+            dict(href="https://other"),
+            dict(href="/\n/other"),
+            dict(href="/" + "a" * 512),
+            dict(id="x" * 101),
+            dict(title="x" * 241),
+            dict(excerpt="x" * 601),
+            dict(software="../etc"),
+            dict(producer="x" * 221),
+            dict(revision_ids=[True]),
+            dict(revision_ids=[0]),
+            dict(kind="software"),
+            dict(kind="other"),
+            dict(action="search"),
+        ):
+            malformed.append(dict(data, results=[row | update]))
+        for response in malformed:
+            self.server.mode = response
+            output = self.invoke("history", "同步", "--kind", "artifact", expected=1)
+            self.assertNotIn("测试线索", output)
 
     def test_analyze_only_reads_suggestions(self):
         text = "必须按月保留，最好额外提醒"

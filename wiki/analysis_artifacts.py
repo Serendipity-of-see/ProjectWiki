@@ -134,6 +134,35 @@ def _checked_rows(entity, rows):
     texts = dict(
         Revision.objects.filter(pk__in=ids, entry__entity=entity).values_list("pk", "text")
     )
+    yield from _validated_rows(candidates, texts)
+
+
+def active_summaries(query):
+    """Batch direct, current analyses across projects without loading unrelated graphs."""
+    rows = []
+    texts = {}
+    for item, source in active_direct(
+        query.filter(kind__in=KINDS.values()).select_related("entity")
+    ):
+        texts[source.pk] = source.text
+        rows.append(
+            dict(
+                id=str(item.pk),
+                kind=item.kind,
+                state="active",
+                scope=item.scope,
+                inputs=[{"revision_id": source.pk}],
+                payload=item.payload,
+                producer=item.producer,
+                algorithm_version=item.algorithm_version,
+                entity=item.entity_id,
+                name=item.entity.name,
+            )
+        )
+    yield from _validated_rows(rows, texts)
+
+
+def _validated_rows(candidates, texts):
     terms = None
     for row in candidates:
         task = row["kind"].split(".")[1]

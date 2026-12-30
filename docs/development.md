@@ -1,6 +1,8 @@
-# ProjectWiki v0.18 开发说明
+# ProjectWiki v0.19 开发说明
 
-升级后运行 `uv run python manage.py migrate` 和 `uv run python manage.py sync_indexes`。见[全文与本地向量索引](../50-全文与本地向量索引.md)了解增量维护、替换接口及可复现的合成基准。
+升级后在导入资料后运行 `uv run python manage.py sync_indexes`。默认覆盖五个独立集合。原命令的单集合返回结构可用 `--kind align` 获得。新增 `POST /api/v1/history` 和 `/research/history/`。见[历史检索与本地语义模型](../51-历史检索与本地语义模型.md)了解公开边界、请求内向量复用、插件接口和运行限制。
+
+见[全文与本地向量索引](../50-全文与本地向量索引.md)了解初版的增量维护、替换接口及可复现的合成基准。
 
 [相似需求检索与复用](../49-相似需求检索与复用.md)说明如何替换分析子插件、维护等价表达，以及使用 `include_similar` 核对每次复用。
 

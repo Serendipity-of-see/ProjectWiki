@@ -15,6 +15,7 @@ from uuid import UUID, uuid4
 
 MAX_RESPONSE = 4 * 1024 * 1024
 MAX_ITEMS = 20
+HISTORY_KINDS = ("software", "condition", "feedback", "artifact")
 RECEIPT_STATUSES = ("pending", "published", "reused", "rejected", "superseded", "withdrawn")
 COMMON = ("kind", "title", "text", "version", "object_id", "base")
 CORE_SOURCE = ("type_key", "type_version", "entity", "url", "published_at")
@@ -184,6 +185,55 @@ def _valid_similar(rows, phrases):
             for row in rows
         )
     )
+
+
+def _history_row(row, kind):
+    if not isinstance(row, dict) or row.keys() != {
+        "kind",
+        "id",
+        "title",
+        "excerpt",
+        "href",
+        "software",
+        "revision_ids",
+        "producer",
+    }:
+        return False
+    href = row["href"]
+    return (
+        row["kind"] in HISTORY_KINDS
+        and (kind == "all" or row["kind"] == kind)
+        and valid_text(row["id"], 100)
+        and valid_text(row["title"], 240)
+        and (row["excerpt"] == "" or valid_text(row["excerpt"], 600))
+        and valid_text(href, 512)
+        and href.startswith("/")
+        and not href.startswith("//")
+        and not re.search(r"[\s\\\x00-\x1f\x7f-\x9f]", href)
+        and isinstance(row["software"], str)
+        and re.fullmatch(r"[A-Za-z0-9_-]{0,100}", row["software"])
+        and isinstance(row["revision_ids"], list)
+        and all(positive(key) for key in row["revision_ids"])
+        and (row["producer"] == "" or valid_text(row["producer"], 220))
+    )
+
+
+def history(site, query, kind):
+    """Display public leads only. Links and excerpts never initiate follow-up requests."""
+    if not valid_text(query, 240):
+        raise ClientError("请提供 1 至 240 字的公开检索词。")
+    data = request(site, "history", body=serialize({"q": query, "kind": kind}).encode("utf-8"))
+    if (
+        data.keys() != {"mode", "results", "warnings"}
+        or data["mode"] != "history"
+        or not isinstance(data["results"], list)
+        or len(data["results"]) > 30
+        or not all(_history_row(row, kind) for row in data["results"])
+        or not isinstance(data["warnings"], list)
+        or not all(valid_text(message) for message in data["warnings"])
+    ):
+        raise ClientError("历史检索响应格式无效，已阻止显示。")
+    return data
 
 
 def analyze(site, text, *, similar=False):
@@ -617,6 +667,9 @@ def parse_args(argv):
         "--site", type=site_origin, help="站点根地址，远端仅限 HTTPS。离线 preview 可省略"
     )
     commands = parser.add_subparsers(dest="action", required=True)
+    lookup = commands.add_parser("history", help="匿名检索站内公开记录，仅显示线索")
+    lookup.add_argument("q", help="1 至 240 字的公开检索词")
+    lookup.add_argument("--kind", choices=("all", *HISTORY_KINDS), default="all")
     analysis = commands.add_parser("analyze", help="向指定站点请求拆分公开需求，仅返回条件建议")
     analysis.add_argument("text", help="1 至 600 字的公开需求")
     analysis.add_argument("--similar", action="store_true", help="列出相似的公开需求和复用说明")
@@ -670,7 +723,9 @@ def main(argv=None):
             raise ClientError(
                 "需要用户直接操作交互终端。可用 preview 离线核对，或前往网站手动操作。"
             )
-        if args.action == "analyze":
+        if args.action == "history":
+            print(serialize(history(args.site, args.q, args.kind)))
+        elif args.action == "analyze":
             print(serialize(analyze(args.site, args.text, similar=args.similar)))
         elif args.action in ("research", "search"):
             query = {

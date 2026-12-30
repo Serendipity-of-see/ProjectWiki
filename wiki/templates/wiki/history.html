@@ -1,0 +1,30 @@
+{% extends shell_template %}
+{% load static %}
+{% block title %}检索已有记录{% endblock %}
+{% block styles %}<link rel="stylesheet" href="{% static 'wiki/research.css' %}">{% endblock %}
+{% block main %}
+<div class="research">
+  <div class="row"><h1>检索已有记录</h1><a href="{% url 'research' %}">返回需求调研</a></div>
+  <p class="muted">先查已有软件、条件、反馈和加工结果。打开原文核对使用场景和版本，再决定要补查什么。</p>
+  <form method="get" class="panel question">
+    <div class="ask"><input type="search" name="q" required maxlength="240" aria-label="检索词" value="{{ q }}" placeholder="例如，错时同步"><button class="primary">检索</button></div>
+    <div class="row tools">
+      <label>记录类型 <select name="kind">{% for key,label in kinds.items %}<option value="{{ key }}"{% if kind == key %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
+      <span>各类结果交错显示，最多 30 条</span>
+    </div>
+    {% if error %}<p role="alert">{{ error }}</p>{% endif %}
+  </form>
+  {% for warning in warnings %}<p class="notice">{{ warning }}</p>{% endfor %}
+  {% for item in results %}
+    <article class="panel report">
+      <div class="row"><h2><a href="{{ item.href }}">{{ item.title }}</a></h2><span class="status">{{ item.category }}</span></div>
+      <p>{{ item.excerpt }}</p>
+      <div class="row muted">
+        {% if item.software %}<span>软件 · {{ item.software }}</span>{% endif %}
+        {% if item.producer %}<span>生产者 · {{ item.producer }}</span>{% endif %}
+        {% if item.revision_ids %}<span>原始修订 · {{ item.revision_ids|join:"、" }}</span>{% endif %}
+      </div>
+    </article>
+  {% endfor %}
+</div>
+{% endblock %}

@@ -9,6 +9,7 @@ from wiki import (
     basic,
     child_views,
     core_views,
+    history_views,
     import_views,
     preferences,
     profile_views,
@@ -22,6 +23,8 @@ urlpatterns = [
     path("admin/", admin.site.urls),
     path("", views.explore, name="explore"),
     path("research/", research_views.research, name="research"),
+    path("research/history/", history_views.history, name="history"),
+    path("api/v1/history", history_views.history_api, name="history_api"),
     path("api/v1/analyze", analysis_views.analyze_api, name="analyze_api"),
     path(
         "api/v1/analysis/<uuid:artifact_id>",

@@ -43,7 +43,7 @@ class SearchIndexTests(TestCase):
 
     def sync(self, *args):
         out = StringIO()
-        call_command("sync_indexes", *args, stdout=out)
+        call_command("sync_indexes", "--kind", "align", *args, stdout=out)
         return json.loads(out.getvalue())
 
     def analyze(self, text=None):

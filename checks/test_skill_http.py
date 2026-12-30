@@ -7,6 +7,7 @@ from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
 from django.conf import settings
+from django.core.management import call_command
 from django.test import LiveServerTestCase, override_settings
 from rest_framework.authtoken.models import Token
 
@@ -27,6 +28,93 @@ class Terminal(io.StringIO):
 
 
 class SkillHttpTest(LiveServerTestCase):
+    def test_history_merges_public_fields_only(self):
+        from wiki import history_documents
+
+        def resolve(kind, ids):
+            return {
+                key: dict(
+                    kind=kind,
+                    id=key,
+                    title=key,
+                    text="hidden",
+                    excerpt="公开",
+                    href="/",
+                    software="",
+                    revision_ids=[],
+                    producer="",
+                )
+                for key in ids
+            }
+
+        with (
+            patch("wiki.search_indexes.retrieve", return_value={"q": list(map(str, range(40)))}),
+            patch.object(history_documents, "resolve", side_effect=resolve),
+        ):
+            rows = self.client.post(
+                "/api/v1/history", {"q": "q"}, content_type="application/json"
+            ).json()["results"]
+        self.assertEqual(len(rows), 30)
+        self.assertEqual([row["kind"] for row in rows[:4]], list(history_documents.KINDS))
+        self.assertNotIn("hidden", str(rows))
+        with (
+            self.assertLogs("wiki.runtime", "WARNING"),
+            patch("wiki.search_indexes.retrieve", return_value={"q": [{}]}),
+        ):
+            data = self.client.post(
+                "/api/v1/history", {"q": "q"}, content_type="application/json"
+            ).json()
+        self.assertFalse(data["results"])
+        self.assertTrue(data["warnings"])
+
+    def test_history_search_checks_real_index_and_site(self):
+        self.token = Token.objects.create(user=account("agent")).key
+        with TemporaryDirectory() as folder, self.settings(LOCAL=Path(folder)):
+            empty = json.loads(self.invoke("history", "Joplin"))
+            self.assertFalse(empty["results"])
+            self.assertTrue(empty["warnings"])
+            populate(account("editor", "edit_analysis"), account("reviewer", "review_source"))
+            call_command("sync_indexes", stdout=io.StringIO())
+            data = json.loads(self.invoke("history", "Joplin", "--kind", "software"))
+            self.assertIn("joplin", [row["software"] for row in data["results"]])
+            self.assertFalse(any("text" in row for row in data["results"]))
+            self.assertContains(self.client.get("/research/"), "/research/history/")
+            page = self.client.get("/research/history/", {"q": "Joplin"})
+            self.assertContains(page, "Joplin")
+            self.assertTrue(page.context["results"])
+            self.assertEqual(
+                json.loads(self.invoke("history", "Joplin"))["results"],
+                [
+                    {k: v for k, v in item.items() if k != "category"}
+                    for item in page.context["results"]
+                ],
+            )
+            self.assertIn("no-store", page["Cache-Control"])
+            self.client.post("/plugins/children/", {"action": "save", "parent": "indexes"})
+            disabled = self.client.get("/research/history/", {"q": "Joplin"})
+            self.assertFalse(disabled.context["results"])
+            self.assertContains(disabled, "未启用检索子插件")
+
+    def test_history_requires_enabled_plugins_and_strict_queries(self):
+        for body in (
+            {"q": ""},
+            {"q": "x" * 241},
+            {"q": "x", "kind": "unknown"},
+            {"q": "x", "extra": 1},
+        ):
+            self.assertEqual(
+                self.client.post(
+                    "/api/v1/history", body, content_type="application/json"
+                ).status_code,
+                400,
+            )
+        self.assertEqual(self.client.get("/research/history/?q=a&q=b").status_code, 400)
+        for disabled in ("indexes", "research"):
+            plugins = {k: v for k, v in settings.PROJECTWIKI_PLUGINS.items() if k != disabled}
+            with self.settings(PROJECTWIKI_PLUGINS=plugins):
+                self.assertEqual(self.client.get("/research/history/").status_code, 404)
+                self.assertEqual(self.client.post("/api/v1/history", {"q": "x"}).status_code, 404)
+
     def test_similar_only_reuses_equivalent_requirement(self):
         editor = account("editor", "edit_analysis")
         reviewer = account("reviewer", "review_source")
