@@ -23,7 +23,77 @@
   {% elif can_publish %}
     <p class="notice">暂无已核验的用户反馈。</p>
   {% elif can_edit %}
-    <p class="notice">当前仅可管理已有结果。启用支持保存的<a href="{% url 'plugins' %}">反馈分组插件</a>后可生成新结果。</p>
+    <p class="notice">启用支持保存的<a href="{% url 'plugins' %}">反馈分组插件</a>后可生成新分组。</p>
+  {% endif %}
+
+  {% if analysis_sources or comparisons %}
+    <h2>分析结果对照</h2>
+    <p class="muted">按同一原文修订和任务对照。多种算法给出的建议仍只对应一份原始资料。</p>
+    {% if analysis_sources %}
+      <form method="post" class="actions flow">{% csrf_token %}
+        <input type="hidden" name="action" value="classify">
+        <label>已核验的反馈
+          <select name="revision" required>
+            <option value="">选择要归类的原文</option>
+            {% for source in analysis_sources %}
+              <option value="{{ source.pk }}">{{ source.title }} · 修订 {{ source.number }} · #{{ source.pk }}</option>
+            {% endfor %}
+          </select>
+        </label>
+        <button class="outline">按站内规则归类并共享</button>
+      </form>
+    {% endif %}
+    {% for group in comparisons %}
+      <article class="panel block artifact">
+        <div class="row">
+          <h3>{{ group.label }} · <a href="{% url 'record' group.input.entry_id %}?revision={{ group.input.number }}">{{ group.input.title }} · 修订 {{ group.input.number }}</a></h3>
+          {% if group.different %}<span class="chip amber">算法结果有差异</span>
+          {% elif group.reusable > 1 %}<span class="chip">算法结果一致</span>{% endif %}
+        </div>
+        <p class="muted">修订编号 {{ group.input.revision_id }}{% if group.input.version %} · {{ group.input.version }}{% endif %} · {{ group.reusable }} 项可复用</p>
+        <div class="comparisons">
+          {% for row in group.rows %}
+            <section class="artifact" id="result-{{ row.id }}">
+              <div class="row">
+                <strong>{{ row.scope.display|default:row.producer }} · {{ row.algorithm_version }}</strong>
+                <span class="chip {{ row.state }}">{{ row.status }}</span>
+              </div>
+              {% if row.state == 'withdrawn' %}
+                <p>{{ row.withdrawn_by }} 已撤销此版本，停止复用。</p>
+              {% elif group.task == "classify" %}
+                <p>{{ row.payload.labels|join:" · "|default:"未识别明确经历" }}</p>
+                {% if row.payload.quote %}<q>{{ row.payload.quote }}</q>{% endif %}
+              {% elif group.task == "align" %}
+                <p>{{ row.scope.phrase }} → {{ row.payload.key|default:"未匹配到唯一条件" }}</p>
+              {% elif group.task == "decompose" %}
+                {% if row.scope.warning %}<p class="notice">{{ row.scope.warning }}</p>{% endif %}
+                {% for item in row.payload.items %}
+                  <p>{{ item.required|yesno:"必须,偏好" }} · {{ item.phrase }}</p>
+                {% empty %}<p>未提取到明确需求</p>{% endfor %}
+              {% endif %}
+              <details>
+                <summary>分析来源 · 第 {{ row.number }} 版</summary>
+                <p>{{ row.author }} · {{ row.time|date:"Y-m-d H:i" }}</p>
+                <p>生产者 {{ row.producer }}</p>
+                <p>结果编号 <code>{{ row.id }}</code></p>
+                {% if row.scope.dictionary %}<p>词表指纹 <code>{{ row.scope.dictionary }}</code></p>{% endif %}
+              </details>
+              {% if can_edit and row.can_withdraw %}
+                <details class="edit-tools">
+                  <summary class="remove">撤销这项分析</summary>
+                  <form method="post">{% csrf_token %}
+                    <input type="hidden" name="action" value="withdraw_analysis">
+                    <input type="hidden" name="artifact" value="{{ row.id }}">
+                    <p>撤销后此版本停止复用，依赖它的结果需要复查。原文保留。</p>
+                    <button class="outline small remove">确认撤销分析</button>
+                  </form>
+                </details>
+              {% endif %}
+            </section>
+          {% endfor %}
+        </div>
+      </article>
+    {% endfor %}
   {% endif %}
 
   {% for card in cards %}
@@ -109,7 +179,7 @@
       {% endif %}
     </article>
   {% empty %}
-    <div class="panel block empty"><h2>尚无共享结果</h2><p>可以先查看<a href="{% url 'detail' software.pk %}#feedback">原始反馈</a>。维护者保存分组后，其他人就能复用。</p></div>
+    <div class="panel block empty"><h2>尚无共享分组</h2><p>可以先查看<a href="{% url 'detail' software.pk %}#feedback">原始反馈</a>。维护者保存分组后，其他人就能复用。</p></div>
   {% endfor %}
 </div>
 {% endblock %}

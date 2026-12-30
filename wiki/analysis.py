@@ -15,6 +15,10 @@ from .models import Condition
 API_VERSION = 1
 
 
+def terms_snapshot():
+    return list(Condition.objects.order_by("key").values("key", "label", "aliases"))
+
+
 def _fingerprint(spec, task, payload):
     body = json.dumps(
         [API_VERSION, settings.DEMO, spec, task, payload], ensure_ascii=False, sort_keys=True
@@ -96,6 +100,13 @@ class Session:
             return result, f"{task}/{provider}/{model}@{version}"
         return None
 
+    def cached_result(self, task, payload):
+        """Strict cache-only access. Do not substitute offline rules on a miss."""
+        if self.use_models:
+            raise ValueError("Cache-only session required")
+        answer = self._model(task, payload)
+        return answer[0] if answer else None
+
     def run(self, task, payload):
         answer = None
         if self.read_cache:
@@ -129,7 +140,7 @@ class Session:
         pieces, _ = self.run("decompose", {"text": text})
         if ai_rules.has_uncovered_text(text, pieces["items"]):
             self.warnings.append("拆分未覆盖全部原文，请核对是否遗漏限制或需求。")
-        terms = list(Condition.objects.order_by("key").values("key", "label", "aliases"))
+        terms = terms_snapshot()
         labels = {t["key"]: t["label"] for t in terms}
         items = []
         for item in pieces["items"]:

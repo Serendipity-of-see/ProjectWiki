@@ -96,6 +96,26 @@ def _require_discovery(request):
 @vary_on_cookie
 @api_view(["GET"])
 @permission_classes([AllowAny])
+def comparisons(request, slug):
+    from .analysis_artifacts import comparison_page
+    from .models import Software
+
+    _require_discovery(request)
+    if "analysis" not in runtime.active(request):
+        raise Http404
+    before = serializers.IntegerField(min_value=1, max_value=2**63 - 1, required=False)
+    cursor = (
+        before.run_validation(request.query_params["before"])
+        if "before" in request.query_params
+        else None
+    )
+    return Response(comparison_page(get_object_or_404(Software, pk=slug), cursor))
+
+
+@never_cache
+@vary_on_cookie
+@api_view(["GET"])
+@permission_classes([AllowAny])
 def results(request, slug):
     from .artifacts import public_results
     from .models import Software

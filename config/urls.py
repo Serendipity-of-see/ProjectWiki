@@ -48,6 +48,7 @@ urlpatterns = [
     path("review/", core_views.queue, name="queue"),
     path("review/<int:revision_id>/", core_views.decide, name="decide"),
     path("api/v1/software/<slug:slug>/results", api.results, name="api_results"),
+    path("api/v1/software/<slug:slug>/analysis", api.comparisons, name="api_comparisons"),
     path("api/v1/relations/<uuid:relation_id>", api.relation, name="api_relation"),
     path("api/v1/search", api.search),
     path("api/v1/objects/<uuid:object_id>", api.item),

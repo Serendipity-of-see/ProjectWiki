@@ -444,6 +444,33 @@ class HandoffBrowserTest(StaticLiveServerTestCase):
             expect(page.locator("main")).to_contain_text("已删除的项目需到版本历史中核对")
             browser.close()
 
+    def test_shared_analysis(self):
+        with sync_playwright() as driver:
+            browser = driver.chromium.launch(channel="chrome", headless=True)
+            self.context = browser.new_context(viewport={"width": 1360, "height": 940})
+            self.page = self.context.new_page()
+            self.page.set_default_timeout(4000)
+            self.role("editor")
+            self.go("/software/joplin-backup/results/")
+            choice = self.page.locator("select[name=revision]")
+            choice.select_option(index=1)
+            self.click("按站内规则归类并共享")
+            expect(self.page.locator(".comparisons section")).to_have_count(1)
+            with patch("wiki.ai_rules.ALGORITHM_VERSION", "2", create=True):
+                choice.select_option(index=1)
+                self.click("按站内规则归类并共享")
+                expect(self.page.get_by_text("算法结果一致")).to_be_visible()
+            self.page.locator(".comparisons summary").first.click()
+            self.save("shared-analysis")
+            self.page.set_viewport_size({"width": 390, "height": 844})
+            self.assertLessEqual(self.page.evaluate("document.documentElement.scrollWidth"), 390)
+            self.role(None)
+            self.go("/software/joplin-backup/")
+            self.page.get_by_text("共享分类建议", exact=False).first.click()
+            self.page.locator('a[href*="#result-"]').first.click()
+            expect(self.page.locator("section:target")).to_be_visible()
+            browser.close()
+
     def test_research(self):
         with patch("wiki.management.commands.load_research._require_demo"):
             call_command("load_research", apply=True, community=True, stdout=io.StringIO())

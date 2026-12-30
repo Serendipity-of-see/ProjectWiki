@@ -41,6 +41,12 @@ class AnalysisRulesTests(TestCase):
         self.assertEqual(analyze("align", {"phrase": "按月保留", "terms": terms}), {"key": ""})
 
     def test_shared_modifiers(self):
+        items = [{"phrase": phrase, "required": True} for phrase in ("不需要离线", "离线")]
+        with self.assertRaises(ValueError):
+            validate("decompose", {"text": "不需要离线"}, {"items": items})
+        self.assertEqual(
+            validate("decompose", {"text": "不需要离线，离线"}, {"items": items})["items"], items
+        )
         for text in ("不需要错时同步、按月保留", "最好错时同步以及按月保留"):
             pieces = analyze("decompose", {"text": text})["items"]
             self.assertEqual([i["phrase"] for i in pieces], [text])

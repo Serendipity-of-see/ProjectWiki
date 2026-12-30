@@ -1,6 +1,6 @@
 [project]
 name = "projectwiki"
-version = "0.14.0"
+version = "0.15.0"
 description = "A collaborative, source-backed software discovery workbench"
 requires-python = ">=3.12,<3.13"
 dependencies = [

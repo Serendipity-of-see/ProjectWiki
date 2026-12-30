@@ -239,6 +239,7 @@ PROJECTWIKI_COLLECTION_LIMITS = {
     }
 }
 PROJECTWIKI_INPUT_COLLECTIONS = {"software.feedback": {}}
+PROJECTWIKI_CONTEXT_PROVIDERS = {"analysis.terms": "wiki.analysis_artifacts.dictionary_digest"}
 FEEDBACK_GROUPER = os.getenv("PROJECTWIKI_GROUPER", "wiki.grouping.by_source")
 REST_FRAMEWORK = {
     "DEFAULT_AUTHENTICATION_CLASSES": ["rest_framework.authentication.TokenAuthentication"],

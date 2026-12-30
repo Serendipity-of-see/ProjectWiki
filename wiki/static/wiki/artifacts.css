@@ -3,6 +3,10 @@
 .artifacts h1 { margin:20px 0 8px }
 .artifacts .row { flex-wrap:wrap }
 .artifacts .actions { flex-wrap:wrap }
+.artifacts .actions label,.artifacts .actions select { min-width:0; max-width:100% }
+.artifact .comparisons { display:grid; gap:12px; grid-template-columns:repeat(auto-fit,minmax(min(100%, 260px),1fr)) }
+.artifact .comparisons section { background:var(--soft); border-radius:7px; padding:14px }
+.artifact .comparisons p { margin:6px 0 }
 .artifact { scroll-margin-top:20px }
 .artifact:target { outline:2px solid var(--accent); outline-offset:2px }
 .artifact .meta { margin-top:6px }

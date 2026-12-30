@@ -142,6 +142,12 @@ def detail(request, slug):
         if not row.entry.simulated
         and row.attributes.get("source_type") in ("feedback", "experience")
     ]
+    if feedback and "analysis" in providers:
+        from .analysis_artifacts import reusable
+
+        suggestions = reusable(software, "classify")
+        for row in feedback:
+            row.shared_analysis = suggestions.get(row.pk, [])
     groups = []
     if "grouping" in providers:
         groups = (

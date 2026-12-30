@@ -11,6 +11,7 @@ from .artifact_graph import (
     Graph,
     collection_members,
     collection_sources,
+    context_matches,
     current_sources,
     public_results,
     usable,
@@ -153,6 +154,8 @@ def publish(
         Entity.objects.select_for_update().get(pk=entity.pk)
         previous = head(entity, kind, producer, branch)
         _validate_inputs(entity, inputs, parents, origin, collection, previous)
+        if not context_matches(scope, {}):
+            raise Conflict("加工所依赖的上下文已变化或不可用。")
         if previous and previous.fingerprint == digest and usable(previous):
             return previous
         if expected != (previous.pk if previous else None):

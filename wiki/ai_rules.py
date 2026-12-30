@@ -24,7 +24,7 @@ _ISSUE = re.compile(
 )
 
 
-def _parts(text):
+def _parts(text, limit=8):
     start = count = 0
     for match in _BREAK.finditer(text):
         part = text[start : match.start()].strip()
@@ -37,9 +37,34 @@ def _parts(text):
             yield part
             count += 1
         start = match.end()
-        if count == 7:
+        if count == limit - 1:
             break
     yield text[start:].strip()
+
+
+def intact_phrase(text, phrase):
+    """Do not accept excerpts cutting a negation or preference off a matching clause."""
+    if not isinstance(phrase, str) or not phrase.strip() or len(phrase) > 600 or phrase not in text:
+        return False
+    matches = iter(re.finditer(re.escape(phrase), text))
+    start, end = next(matches).span()
+    cursor = 0
+    for part in _parts(text, limit=0):
+        left = text.index(part, cursor)
+        cursor = left + len(part)
+        if left >= end:
+            break
+        if (
+            cursor > start
+            and (left < start or cursor > end)
+            and (_NEGATIVE.search(part) or _PREFERENCE.search(part))
+        ):
+            while start < cursor:
+                match = next(matches, None)
+                if match is None:
+                    return False
+                start, end = match.span()
+    return True
 
 
 def _decompose(text):
@@ -125,7 +150,7 @@ def validate(task, payload, result):
             if (
                 not isinstance(phrase, str)
                 or not phrase.strip()
-                or phrase not in text
+                or not intact_phrase(text, phrase.strip())
                 or phrase.strip() in clean
                 or type(row["required"]) is not bool
             ):

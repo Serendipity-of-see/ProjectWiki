@@ -6,6 +6,16 @@
 {% if row.version %} · {{ row.version }}{% endif %}</div>
 <a class="title" href="{% url 'record' row.entry_id %}">{{ row.title }} <span>↗</span></a>
 <p>{{ row.text|truncatechars:250 }}</p>
+{% if row.shared_analysis %}
+<details>
+  <summary>共享分类建议（{{ row.shared_analysis|length }} 份分析，同一条反馈）</summary>
+  {% for result in row.shared_analysis %}
+  <p><a href="{% url 'artifact_results' software.pk %}#result-{{ result.id }}">{{ result.scope.display }} · {{ result.algorithm_version }}</a>
+    {{ result.payload.labels|join:" · "|default:"未识别明确经历" }}
+    {% if result.payload.quote %}<q>{{ result.payload.quote }}</q>{% endif %}</p>
+  {% endfor %}
+</details>
+{% endif %}
 {% if row.entry.kind == 'claim' %}<div class="muted">分析者 {{ row.author }} · {{ row.evidence.all|length }} 条依据</div>
 {% else %}<div class="row">{% if row.url %}<a target="_blank" rel="noreferrer" href="{{ row.url }}">查看原文 ↗</a>{% endif %}
 <a class="quiet" href="{% url 'compose' software.pk 'claim' %}?evidence={{ row.pk }}">整理为判断</a></div>{% endif %}

@@ -4,8 +4,10 @@ from graphlib import TopologicalSorter
 
 from django.conf import settings
 from django.db.models import F, Prefetch
+from django.utils.module_loading import import_string
 
 from .models import Artifact, Revision
+from .runtime import PROPAGATE
 from .visibility import _current, readable
 
 
@@ -76,6 +78,24 @@ def _load(entity_id, ids):
     return items
 
 
+def context_matches(scope, cache):
+    """Resolve opt-in context dependencies once per graph, never import a path from a row."""
+    dependencies = scope.get("context_dependencies", {})
+    if not isinstance(dependencies, dict):
+        return False
+    for name, expected in dependencies.items():
+        if name not in cache:
+            try:
+                cache[name] = import_string(settings.PROJECTWIKI_CONTEXT_PROVIDERS[name])()
+            except PROPAGATE:
+                raise
+            except Exception:
+                cache[name] = None
+        if not isinstance(expected, str) or not expected or cache[name] != expected:
+            return False
+    return True
+
+
 class Graph:
     """History, visibility and active status are different questions."""
 
@@ -85,6 +105,7 @@ class Graph:
         self.active = set()
         self.suppressed = set()
         collections = {}
+        contexts = {}
         graph = {
             item.pk: {parent.pk for parent in item.parents.all()} for item in self.items.values()
         }
@@ -111,6 +132,8 @@ class Graph:
             if item.withdrawn_at or item.superseded_at or item.stale_at:
                 continue
             if not parents <= self.active or not all(map(_current, sources)):
+                continue
+            if not context_matches(item.scope, contexts):
                 continue
             if name := item.collection:
                 if name not in collections:
@@ -148,8 +171,8 @@ def _iso(value):
     return value.isoformat() if value else None
 
 
-def public_results(entity):
-    graph = Graph(entity.pk)
+def public_results(entity, *, ids=None):
+    graph = Graph(entity.pk, ids)
     results = []
     for item in graph.items.values():
         if item.pk not in graph.visible:

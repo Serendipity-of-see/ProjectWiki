@@ -23,7 +23,10 @@ LABELS = {
     "manual": "人工分组",
 }
 STATES = {"active": "可复用", "stale": "待复查", "withdrawn": "已撤销", "superseded": "历史版本"}
+TASKS = {"classify": "反馈归类", "decompose": "需求拆解", "align": "功能对齐"}
 FIELDS = {
+    "classify": {"revision"},
+    "withdraw_analysis": {"artifact"},
     "publish": {"choice", "base"},
     "manual": {"artifact", "base", "names"},
     "withdraw": {"artifact"},
@@ -37,6 +40,29 @@ def _uuid(value):
         raise BadRequest from exc
 
 
+def _apply_analysis(request, software, rows):
+    rules = runtime.active(request).get("analysis")
+    if not rules:
+        raise Http404
+    from . import analysis_artifacts, feedback_artifacts
+
+    if request.POST["action"] == "classify":
+        value = request.POST["revision"]
+        if not (
+            value.isascii() and value.isdigit() and len(value) <= 19 and 0 < int(value) < 2**63
+        ):
+            raise BadRequest
+        revision = get_object_or_404(feedback_artifacts.current_feedback(software), pk=int(value))
+        analysis_artifacts.share(request.user, revision, task="classify", rules=rules)
+        return "已共享反馈归类。相同输入和算法可直接复用。"
+    target = _uuid(request.POST["artifact"])
+    comparisons = analysis_artifacts.compare(software, rows=rows)
+    if not any(row["id"] == target for group in comparisons for row in group["rows"]):
+        raise Http404
+    artifacts.withdraw(request.user, target)
+    return "已撤销这项分析，停止复用。"
+
+
 def _apply(request, software, adapter, rows, hidden_heads):
     data = request.POST
     action = data.get("action")
@@ -47,6 +73,8 @@ def _apply(request, software, adapter, rows, hidden_heads):
         or request.FILES
     ):
         raise BadRequest
+    if action in ("classify", "withdraw_analysis"):
+        return _apply_analysis(request, software, rows)
     if action != "withdraw" and not adapter:
         raise Http404
     base = _uuid(data["base"]) if data.get("base") else None
@@ -152,6 +180,25 @@ def _cards(rows, heads):
         }
 
 
+def _comparisons(software, rows):
+    from . import analysis_artifacts
+
+    for group in analysis_artifacts.compare(software, rows=rows):
+        yield {
+            **group,
+            "label": TASKS.get(group["task"], group["task"]),
+            "rows": [
+                {
+                    **row,
+                    "status": STATES[row["state"]],
+                    "can_withdraw": row["state"] in {"active", "stale"},
+                    "time": datetime.fromisoformat(row["created_at"]),
+                }
+                for row in group["rows"]
+            ],
+        }
+
+
 def _read_page(software, adapter):
     heads = {}
     if adapter:
@@ -198,6 +245,12 @@ def results(request, slug):
             messages.success(request, message)
             return redirect("artifact_results", slug=slug)
 
+    analysis = "analysis" in providers
+    sources = []
+    if analysis and can_edit:
+        from .feedback_artifacts import current_feedback
+
+        sources = list(current_feedback(software).values("pk", "title", "number"))
     return render(
         request,
         "wiki/artifacts.html",
@@ -206,7 +259,11 @@ def results(request, slug):
             "nav": "explore",
             "can_edit": can_edit,
             "can_publish": bool(adapter),
-            "has_feedback": bool(adapter and adapter.current_feedback(software).exists()),
+            "has_feedback": bool(
+                sources if analysis else adapter and adapter.current_feedback(software).exists()
+            ),
+            "analysis_sources": sources,
+            "comparisons": list(_comparisons(software, rows)) if analysis else [],
             "choices": list(_options(adapter, heads)) if adapter else [],
             "cards": list(_cards(rows, heads)),
             "error": error,
