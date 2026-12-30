@@ -463,6 +463,16 @@ class HandoffBrowserTest(StaticLiveServerTestCase):
             self.page.locator('.report input[name="target_version"]').fill("3")
             self.click("只核对 Joplin")
             expect(self.page.locator(".report .status")).to_have_text("待验证")
+            self.go(
+                "/research/?candidates=joplin&must=bundled&must=attachments&target_version=2.14"
+            )
+            plan = self.page.locator(".follow-up")
+            expect(plan).to_contain_text("暂缓重复查证")
+            expect(plan).to_contain_text("restore attachments")
+            self.assertLessEqual(self.page.evaluate("document.documentElement.scrollWidth"), 390)
+            if self.capture:
+                self.page.set_viewport_size({"width": 1024, "height": 850})
+                plan.screenshot(path=self.output / "follow-up.png")
             browser.close()
 
     def research(self):

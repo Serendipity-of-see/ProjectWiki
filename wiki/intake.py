@@ -11,6 +11,7 @@ from rest_framework.exceptions import APIException
 
 from . import workflow
 from .entry_types import legacy_adapter
+from .follow_up import home_keys
 from .inputs import Original, source_identity
 from .models import Entry, Revision, Software
 
@@ -26,7 +27,8 @@ def _owners(discovery):
     homes = defaultdict(set)
     if legacy_adapter(discovery):
         for slug, url in Software.objects.exclude(homepage="").values_list("slug", "homepage"):
-            homes[source_identity(url)].add(slug)
+            for identity in home_keys(url):
+                homes[identity].add(slug)
     return homes
 
 

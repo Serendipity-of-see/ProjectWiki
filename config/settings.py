@@ -100,6 +100,26 @@ _BUILTINS = {
     "external": "wiki.external",
     "workspace": "wiki.workspace",
 }
+# Curated aliases only. Never infer a repository from a product name or a comment.
+PROJECTWIKI_SOURCE_ALIASES = {
+    "https://joplinapp.org/": ("https://github.com/laurent22/joplin",),
+    "https://joplinapp.org/plugins/plugin/io.github.jackgruber.backup/": (
+        "https://github.com/JackGruber/joplin-plugin-backup",
+    ),
+    "https://www.qownnotes.org/": ("https://github.com/pbek/QOwnNotes",),
+    "https://syncthing.net/": ("https://github.com/syncthing/syncthing",),
+}
+PROJECTWIKI_THREAD_QUERIES = {
+    "monthly": "monthly backup",
+    "attachments": "restore attachments",
+    "history": "JEX history",
+    "retention": "backup retention",
+    "bundled": "backup plugin",
+    "markdown": "Markdown",
+    "offline": "offline sync",
+    "direct": "direct connection",
+    "per_folder": "folder network",
+}
 PROJECTWIKI_THREAD_RANKING = os.getenv("PROJECTWIKI_THREAD_RANKING", "wiki.thread_ranking.rank")
 PROJECTWIKI_THREAD_SIGNALS = os.getenv(
     "PROJECTWIKI_THREAD_SIGNALS", "wiki.thread_signals.summarize"

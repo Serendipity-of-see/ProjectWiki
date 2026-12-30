@@ -52,6 +52,7 @@
   </div>
   <p class="muted">{% if has_previous %}与上次记住的原文相比，本页{% if changed %}有 {{ changed|length }} 条新增或更正。{% else %}没有新增或更正。{% endif %}未出现的原文可能不在本次范围。{% else %}记住后只在此浏览器保留本页列出的词条编号和修订号，最长 30 天。{% endif %}</p>
   <p class="muted">使用线索来自反馈标签。多条跟帖可能来自同一个人，帖子量不能推算用户数。每个候选最多摘选 8 条原始资料。</p>
+  {% if results %}<p class="muted">本页只读取站内资料，不会自动联网搜索。暂缓查证仅适用于所列条件、用法和版本。</p>{% endif %}
   {% for row in results %}
     <article class="panel report" id="candidate-{{ row.slug }}">
       <div class="row">
@@ -62,17 +63,39 @@
       {% if plugins.coverage %}
       <form class="actions flow" method="get">
         <input type="hidden" name="candidates" value="{{ row.slug }}">
+        {% if q %}<input type="hidden" name="q" value="{{ q }}">{% endif %}
         <input type="hidden" name="preset" value="{{ preset }}">
         {% for term in must %}<input type="hidden" name="must" value="{{ term }}">{% endfor %}
         {% for term in prefer %}<input type="hidden" name="prefer" value="{{ term }}">{% endfor %}
         <label>目标版本 <input name="target_version" value="{{ target_version }}" size="12" maxlength="100" placeholder="按原文填写"></label>
         <button class="outline small">只核对 {{ row.name }}</button>
       </form>
-      {% if not row.coverage %}<p class="muted">选定条件后逐项判断能否暂缓查证。版本相同也需核对用法。</p>{% endif %}
       {% endif %}
-      {% for item in row.coverage %}
-      <p class="gap"><strong>{{ item.label }} · {% if item.state == 'enough' %}暂缓重复查证{% elif item.state == 'gap' %}缺少证据{% else %}需要复核{% endif %}</strong><br>{{ item.reason }}</p>
-      {% endfor %}
+      {% if row.follow_up %}
+      <section class="follow-up" aria-labelledby="plan-{{ row.slug }}">
+        <h3 id="plan-{{ row.slug }}">按条件调研 · {{ row.path_label }}{% if target_version %} · {{ target_version }}{% endif %}</h3>
+        <ul>
+        {% for item in row.follow_up %}
+          <li>
+            <div><strong>{{ item.label }} · {% if item.action == 'stop' %}暂缓重复查证{% elif item.action == 'search' %}建议补查{% else %}优先核对{% endif %}</strong>
+              <small class="muted">{% if item.required %}必须{% else %}偏好{% endif %}</small>
+            </div>
+            <div>{{ item.reason }}
+              {% for ref in item.review_sources %}
+                <div><a href="{% url 'record' ref.entry_id %}?revision={{ ref.number }}">待核对 · {{ ref.title }}（修订 {{ ref.number }}）</a></div>
+              {% endfor %}
+              {% if item.action == 'search' %}
+                {% if item.query %}<div class="terms">{% if item.project %}仓库 <code>{{ item.project }}</code> · {% endif %}关键词 <code>{{ item.query }}</code></div>
+                {% else %}<div class="muted">请先确认检索关键词和来源。</div>{% endif %}
+              {% endif %}
+            </div>
+          </li>
+        {% endfor %}
+        </ul>
+      </section>
+      {% else %}
+      <p class="muted">尚无逐项调研计划，不能据此判定证据充分。{% if plugins.coverage %}请确认条件、用法及目标版本。{% else %}请手动核对原始资料。{% endif %}</p>
+      {% endif %}
       {% if row.status != 'candidate' %}<p>{{ row.reason }}</p>{% endif %}
       {% if row.matched %}<p class="muted">命中 {{ row.matched|join:" · " }}</p>{% endif %}
       {% if row.checks %}{% include 'wiki/checks.html' with checks=row.checks %}{% endif %}
@@ -103,8 +126,11 @@
           {% empty %}<p class="muted">本页未列出使用反馈。</p>{% endfor %}
         </section>
         <aside>
-          <h3>需要补查</h3>
-          {% for gap in row.gaps %}<p class="gap">{{ gap }}</p>{% empty %}<p>所选条件未标出缺口。仍需核对具体场景。</p>{% endfor %}
+          {% if row.gaps %}
+          <details {% if not row.follow_up %}open{% endif %}><summary>本页资料的局限</summary>
+            {% for gap in row.gaps %}<p class="gap">{{ gap }}</p>{% endfor %}
+          </details>
+          {% endif %}
           <h3>其他原始资料</h3>
           {% for ref in row.docs %}{% include "wiki/research_source.html" %}{% empty %}<p class="muted">未列出其他资料。</p>{% endfor %}
           <a class="all-evidence" href="{% url 'detail' row.slug %}?{{ params }}#feedback">查看全部依据 →</a>

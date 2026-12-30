@@ -193,6 +193,119 @@ def research(site, query, since):
     return data
 
 
+def _fields(row, names):
+    return {key: row[key] for key in names.split() if key in row}
+
+
+def _direction(check, step, refs, target):
+    """Incomplete advice never grants permission to skip or expand a search."""
+    keys = step.get("evidence")
+    action = step.get("action")
+    need = step.get("need")
+    ids = check.get("evidence", [])
+    linked = (
+        isinstance(keys, list)
+        and isinstance(ids, list)
+        and all(isinstance(k, str) for k in ids)
+        and all(isinstance(k, str) and k in refs and k in ids for k in keys)
+    )
+    valid = (
+        linked
+        and valid_text(step.get("reason"))
+        and (
+            (action == "review" and need == "review")
+            or (
+                action == "search"
+                and valid_text(target)
+                and need in ("missing", "continued", "failure", "version")
+            )
+            or (
+                action == "stop"
+                and need == "covered"
+                and check.get("verdict") in ("yes", "no")
+                and valid_text(target)
+                and keys
+                and sorted(keys) == sorted(ids)
+                and all(refs[k].get("version") == target for k in keys)
+            )
+        )
+    )
+    item = _fields(check, "key label required verdict")
+    if valid:
+        item.update(_fields(step, "action need reason evidence"))
+        if action == "search":
+            item.update(_fields(step, "source project query"))
+        if action == "review" and isinstance(step.get("review_sources"), list):
+            item["review_sources"] = [
+                _fields(ref, "entry_id number title url version checked_at")
+                for ref in step["review_sources"][:5]
+                if isinstance(ref, dict)
+                and valid_uuid(ref.get("entry_id"))
+                and positive(ref.get("number"))
+            ]
+    else:
+        item.update(
+            action="review",
+            need="review",
+            reason="计划缺失或依据不完整，请核对原文。",
+            evidence=[k for k in ids if isinstance(k, str) and k in refs]
+            if isinstance(ids, list)
+            else [],
+        )
+    return item
+
+
+def research_plan(data, requested_version):
+    """Local projection only. Do not fetch suggested links, run commands or forward prose."""
+    plan = _fields(
+        data,
+        "mode site checkpoint page pages target_version unapplied_target_version unapplied unrecognized",
+    )
+    messages = data.get("warnings") or []
+    if not isinstance(messages, list):
+        raise ClientError("调研警告格式无效。")
+    warnings = list(messages)
+    plan.update(results=[], evidence=[], warnings=warnings)
+    if data.get("mode") != "research" or not data["results"]:
+        warnings.append("没有可用的调研计划，请人工核对候选和条件。")
+        return plan
+    target = plan.get("target_version", "")
+    if target != requested_version:
+        raise ClientError("调研计划与请求版本不一致，请人工核对。")
+    refs = {
+        ref["entry_id"]: ref
+        for ref in data["evidence"]
+        if isinstance(ref, dict) and valid_uuid(ref.get("entry_id")) and positive(ref.get("number"))
+    }
+    used = set()
+    for row in data["results"]:
+        if not isinstance(row, dict):
+            raise ClientError("调研候选格式无效。")
+        advice = row.get("follow_up") or []
+        checks = row.get("checks") or []
+        if not isinstance(advice, list) or not isinstance(checks, list):
+            raise ClientError("调研计划格式无效，请人工核对。")
+        steps = {s["key"]: s for s in advice if isinstance(s, dict) and valid_text(s.get("key"))}
+        if len(steps) != len(advice):
+            steps = {}
+        tasks = [
+            _direction(c, steps.get(c["key"], {}), refs, target)
+            for c in checks
+            if isinstance(c, dict) and valid_text(c.get("key"))
+        ]
+        if not tasks:
+            warnings.append("候选缺少明确条件，请人工核对。")
+        for task in tasks:
+            used.update(task["evidence"])
+        plan["results"].append({**_fields(row, "slug path path_label"), "follow_up": tasks})
+    plan["evidence"] = [
+        _fields(ref, "entry_id number title url version checked_at state")
+        for k, ref in refs.items()
+        if k in used
+    ]
+    return plan
+
+
 def valid_uuid(value):
     if not isinstance(value, str):
         return False
@@ -423,6 +536,9 @@ def parse_args(argv):
         reader.add_argument("--page", type=int, default=1)
     report.add_argument("--since", type=Path, help="上次同站调研的 JSON 文件，仅发送 checkpoint")
     report.add_argument("--target-version", help="核对具体版本，须用 --candidate 限定一个软件")
+    report.add_argument(
+        "--plan-only", action="store_true", help="仅输出分方向调研计划与引用，不访问站外来源"
+    )
     results = commands.add_parser("results", help="查看软件的共享分组、统计与修订来源")
     results.add_argument("slug", help="软件标识")
     relation = commands.add_parser("relation", help="按 UUID 查阅关系历史")
@@ -479,6 +595,8 @@ def main(argv=None):
                         raise ClientError("核对版本时请限定一个候选，并填写有效版本。")
                     query["target_version"] = args.target_version.strip()
                 data = research(args.site, query, args.since)
+                if args.plan_only:
+                    data = research_plan(data, query.get("target_version", ""))
             else:
                 if args.basic:
                     query["mode"] = "basic"

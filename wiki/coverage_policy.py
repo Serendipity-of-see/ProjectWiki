@@ -7,6 +7,8 @@ FEEDBACK = {"feedback", "experience"}
 ISSUES = {"遇到问题", "放弃使用"}
 # A release can establish a narrow historical fact, never the experience of using it.
 RELEASE_FACTS = {("joplin", "bundled"): "https://joplinapp.org/news/"}
+# These conditions expressly ask for longitudinal experience even before a claim exists.
+LONG_TERM_CONDITIONS = {"attachments"}
 UNPINNED = {"", "*", "?", "unknown", "n/a", "latest", "最新版", "最新", "未知", "未注明"}
 
 
@@ -31,13 +33,40 @@ def _direction(product, check, target, path, sources, pending):
         if sources.get(ref.entry_id) == ref
     }
 
-    def result(state, reason):
-        return {"key": key, "state": state, "reason": reason, "evidence": list(refs)}
+    related = [
+        s
+        for s in pending
+        if s.entry_id not in refs and {key, check.get("label")}.intersection(s.tags)
+    ]
 
+    def result(state, reason, need="review"):
+        if state == "enough":
+            need = "covered"
+        elif need != "review" and applicability("", target) == "unspecified":
+            need, reason = "review", "请先指定要核对的目标版本。"
+        elif need != "review" and any(applicability(s.version, target) == "exact" for s in related):
+            need, reason = "review", "已有同版本相关反馈未纳入此判断，请先核对站内原文。"
+        action = {"covered": "stop", "review": "review"}.get(need, "search")
+        return {
+            "key": key,
+            "state": state,
+            "reason": reason,
+            "evidence": list(refs),
+            "action": action,
+            "need": need,
+        }
+
+    if not check.get("known", True):
+        return result("gap", "条件未识别，请先匹配到站内条件。")
     if (path, key) in product.stale:
         return result("recheck", "相关判断的依据已变化，先复核原始修订。")
     if not claims:
-        return result("gap", "此条件和用法缺少有效判断，先确认条件含义及现有原文。")
+        if key in LONG_TERM_CONDITIONS:
+            return result("gap", "需补查目标版本下该用法的长期使用经历。", "continued")
+        return result("gap", "此条件和用法缺少有效判断，需补查相关资料。", "missing")
+    # The decision pipeline excludes out-of-scope claims before projecting checks.
+    if all(applicability(c.scope or "", target) == "different" for c in claims):
+        return result("recheck", "现有判断仅涉及其他版本，需补查目标版本。", "version")
     verdict = check["verdict"]
     if verdict not in {"yes", "no"}:
         return result("recheck", "条件仍待核对，请检查证据缺口或冲突。")
@@ -51,23 +80,17 @@ def _direction(product, check, target, path, sources, pending):
         return result("recheck", "找不到对应的有效引用，请核对用法和修订。")
     if applicability("", target) == "unspecified":
         return result("recheck", "请指定目标版本后再判断能否沿用。")
-    if any(applicability(s.version, target) != "exact" for s in refs.values()) or any(
-        c.version and applicability(c.version, target) != "exact" for c in selected
-    ):
-        return result("recheck", "判断或原文涉及其他版本或版本不明，需补查目标版本。")
-
     # Inspect other public claims too. A replacement decision method may omit a dissenting one.
     if any(
         c.verdict != verdict and applicability(c.scope or "", target) != "different" for c in claims
     ):
         return result("recheck", "同一用法有冲突或未决判断，先核对适用范围。")
-    if any(
-        s.entry_id not in refs
-        and {key, check.get("label")}.intersection(s.tags)
-        and ISSUES.intersection(s.tags)
-        for s in pending
-    ):
+    if any(ISSUES.intersection(s.tags) for s in related):
         return result("recheck", "有相关问题反馈尚未纳入判断，先查后续处置。")
+    if any(applicability(s.version, target) != "exact" for s in refs.values()) or any(
+        c.version and applicability(c.version, target) != "exact" for c in selected
+    ):
+        return result("recheck", "判断或原文涉及其他版本或版本不明，需补查目标版本。", "version")
 
     reports = [s for s in refs.values() if s.source_type in FEEDBACK]
     if verdict == "yes":
@@ -79,10 +102,10 @@ def _direction(product, check, target, path, sources, pending):
         ):
             return result("enough", "同版本官方发行公告和站点判断已确认随附，仅暂缓此项查证。")
         if not any("持续使用" in s.tags for s in reports):
-            return result("gap", "缺少目标版本下持续使用的反馈。")
+            return result("gap", "缺少目标版本下持续使用的反馈。", "continued")
         return result("enough", "同版本、同用法已有判断和持续使用反馈，可暂缓重复核查。")
     if not any(ISSUES.intersection(s.tags) for s in reports):
-        return result("gap", "需核对目标版本下的实际失败或弃用经历。")
+        return result("gap", "需核对目标版本下的实际失败或弃用经历。", "failure")
     return result("enough", "同版本、同用法已有否定判断和问题反馈，可暂缓重复查证。")
 
 

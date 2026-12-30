@@ -23,7 +23,7 @@ _UNCERTAIN = re.compile(
     r"\b(?:if|unless|would|might|never|not|haven't|without|plan to|want to)\b|"
     r"如果|要是|打算|计划|准备|想要|没有|还没|并非|能否|是否|用不了|不能用|[?？]"
 )
-_SENTENCE = re.compile(r"(?<=[.!?。！？])\s*")
+_SENTENCE = re.compile(r"(?<=[.!?。！？])(?!(?<=\d\.)\d)\s*")
 _CAUSE = re.compile(r"\b(?:because|due to|owing to|as a result of)\b|因为|由于|原因是")
 
 

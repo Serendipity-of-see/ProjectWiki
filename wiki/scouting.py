@@ -96,7 +96,11 @@ def _rank(candidates, query):
         reasons = result["reasons"]
         if not isinstance(reasons, list):
             raise ValueError("排序依据应为列表。")
-        yield by_url[result["url"]], [_clean(reason) for reason in reasons[:6]]
+        yield (
+            by_url[result["url"]],
+            [_clean(reason) for reason in reasons[:6]],
+            _clean(result.get("skip", "")),
+        )
 
 
 def _fresh(last, updated, now, window=timedelta(days=7)):
@@ -107,7 +111,18 @@ def _fresh(last, updated, now, window=timedelta(days=7)):
         return False
 
 
-def run(key, adapter, *, project=None, query="", limit=3, discussions=False, preview=False):
+def run(
+    key,
+    adapter,
+    *,
+    project=None,
+    query="",
+    limit=3,
+    discussions=False,
+    preview=False,
+    focus=None,
+    attempted=None,
+):
     with collection.exclusive(key):
         plan = None
         if project is None:
@@ -128,6 +143,8 @@ def run(key, adapter, *, project=None, query="", limit=3, discussions=False, pre
         previous = {source_identity(r["url"]): r for p in rows for r in p["records"]}
         checks = collection.thread_checks(adapter, collection.status(key), rows)
         candidates, warnings = adapter.discover_threads(project, query, discussions=discussions)
+        if focus:
+            candidates = [{**c, "focus": focus} for c in candidates]
         report = dict(
             time=timezone.localtime(now).isoformat(timespec="seconds"),
             items=[],
@@ -135,7 +152,7 @@ def run(key, adapter, *, project=None, query="", limit=3, discussions=False, pre
             failed=0,
         )
         queue = []
-        for candidate, reasons in _rank(candidates, query):
+        for candidate, reasons, skip in _rank(candidates, query):
             url = candidate["url"]
             identity = source_identity(url)
             existing = previous.get(identity)
@@ -150,11 +167,18 @@ def run(key, adapter, *, project=None, query="", limit=3, discussions=False, pre
             report["items"].append(item)
             if existing and _fresh(checks.get(identity), candidate.get("updated_at"), now):
                 item.update(collected=True, status="复用近期完整快照")
+            elif focus and skip:
+                item.update(status="跳过详情 · " + skip)
             elif _fresh(failures.get(url), candidate.get("updated_at"), now, timedelta(hours=1)):
                 item.update(status="近期失败，一小时后重试", failed_at=failures[url])
+            elif attempted is not None and identity in attempted:
+                item["status"] = "本轮其他条件已选取"
             elif len(queue) < limit:
                 item["status"] = "拟采集"
                 queue.append((item, target))
+                if attempted is not None:
+                    attempted.add(identity)
+        report["attempts"] = len(queue)
         if preview:
             return report
         for item, target in queue:

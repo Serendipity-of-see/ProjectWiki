@@ -65,6 +65,23 @@ class SkillHttpTest(LiveServerTestCase):
             )
         )
         self.assertEqual(target["results"][0]["coverage"][0]["state"], "enough")
+        plan = json.loads(
+            self.invoke(
+                "research",
+                "Joplin",
+                "--candidate",
+                "joplin",
+                "--must",
+                "bundled",
+                "--must",
+                "attachments",
+                "--target-version",
+                "2.14",
+                "--plan-only",
+            )
+        )
+        self.assertEqual([s["action"] for s in plan["results"][0]["follow_up"]], ["stop", "search"])
+        self.assertEqual(plan["results"][0]["follow_up"][1]["project"], "laurent22/joplin")
 
     def test_public_results_and_relations_use_exact_ids_and_no_login(self):
         editor = account("editor", "edit_analysis")

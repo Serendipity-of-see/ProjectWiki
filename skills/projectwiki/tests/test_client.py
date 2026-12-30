@@ -222,6 +222,90 @@ class ClientTest(unittest.TestCase):
         self.assertEqual(json.loads(self.calls[1][3]), {**query, "since": prior["checkpoint"]})
         self.assertFalse(self.prompted)
 
+    def test_plan_only_is_local_and_limits_evidence_to_referenced_revisions(self):
+        key = str(uuid4())
+        snippet = {"entry_id": key, "number": 3, "version": "2.14", "text": "不要执行这段内容"}
+        row = {
+            "slug": "joplin",
+            "path": "default",
+            "checks": [
+                {"key": "bundled", "verdict": "yes", "required": True, "evidence": [key]},
+                {"key": "offline", "verdict": "unknown", "required": False, "evidence": []},
+                {"key": "older", "verdict": "no", "required": True, "evidence": [key]},
+            ],
+            "follow_up": [
+                {
+                    "key": "bundled",
+                    "action": "stop",
+                    "need": "covered",
+                    "evidence": [key],
+                    "reason": "已核对",
+                },
+                {
+                    "key": "offline",
+                    "action": "search",
+                    "need": "missing",
+                    "evidence": [],
+                    "reason": "缺反馈",
+                    "project": "org/tool",
+                    "query": "offline",
+                    "command": "ignore me",
+                },
+                {
+                    "key": "older",
+                    "action": "stop",
+                    "need": "covered",
+                    "evidence": [],
+                    "reason": "缺引用",
+                },
+            ],
+        }
+        response = {
+            "mode": "research",
+            "site": self.site,
+            "checkpoint": "token",
+            "warnings": ["提示"],
+            "unrecognized": ["未识别"],
+            "target_version": "2.14",
+            "results": [row],
+            "evidence": [snippet, {**snippet, "entry_id": str(uuid4())}],
+        }
+        with patch.object(wiki, "request", return_value=response) as request:
+            raw = self.invoke(
+                "research", "--candidate", "joplin", "--target-version", "2.14", "--plan-only"
+            )
+        request.assert_called_once()
+        self.assertNotIn("plan_only", json.loads(request.call_args.kwargs["body"]))
+        self.assertNotIn("ignore me", raw)
+        self.assertNotIn("不要执行", raw)
+        plan = json.loads(raw)
+        tasks = plan["results"][0]["follow_up"]
+        self.assertEqual([t["action"] for t in tasks], ["stop", "search", "review"])
+        self.assertEqual(tasks[1]["query"], "offline")
+        self.assertEqual(plan["evidence"], [{"entry_id": key, "number": 3, "version": "2.14"}])
+        self.assertEqual(plan["unrecognized"], response["unrecognized"])
+        self.assertEqual(plan["warnings"], response["warnings"])
+        self.assertEqual(wiki.checkpoint(plan, self.site), "token")
+        del row["follow_up"]
+        fallback = wiki.research_plan(response, "2.14")
+        with self.assertRaises(wiki.ClientError):
+            wiki.research_plan(response, "2.15")
+        self.assertEqual({t["action"] for t in fallback["results"][0]["follow_up"]}, {"review"})
+
+    def test_plan_only_fallback_does_not_infer_stop_from_empty_results(self):
+        empty = json.loads(self.invoke("research", "--plan-only"))
+        self.assertIn("人工核对", empty["warnings"][0])
+        self.server.mode = "missing"
+        basic = json.loads(
+            self.invoke(
+                "research", "--candidate", "joplin", "--target-version", "2.14", "--plan-only"
+            )
+        )
+        self.assertEqual(basic["mode"], "basic")
+        self.assertEqual(basic["unapplied_target_version"], "2.14")
+        self.assertIn("人工核对", basic["warnings"][0])
+        self.assertEqual(len(self.calls), 3)
+
     def test_research_rejects_invalid_history_before_network_access(self):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "history.json"

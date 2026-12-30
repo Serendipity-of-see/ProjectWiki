@@ -18,13 +18,24 @@ python -X utf8 -B -S $client --help
 ```powershell
 python -X utf8 -B -S $client --site $site research --candidate joplin --must bundled --target-version 2.14
 python -X utf8 -B -S $client --site $site research --candidate remotely-save --target-version 0.5.25
+python -X utf8 -B -S $client --site $site research --candidate joplin --must bundled --must attachments --target-version 2.14 --plan-only
 ```
 
 版本仅应用于一个明确候选。对照每项 `coverage` 的 `key`、`state`、`reason` 和 `evidence`。只有 `enough` 表示本方向可以暂缓。基础模式的 `unapplied_target_version` 需要手工查证。无候选限制的关键词查询第一页还可返回独立的 `external` 线索。此功能需要 v0.8 站点。
 
+### 只读调研计划
+
+从 v0.13 起，客户端可以用 `--plan-only` 在本地精简响应，保留每个候选用法的 `follow_up`、被引用的公开修订、未识别条件和警告。结果仍可配合 `--since`，没有正文时用 `object --revision` 核对原文。旧站点缺少计划时，客户端提示人工核对。站点不可达时，命令返回错误，不能推断证据已充分。
+
+- `stop` 只暂停当前候选、用法、版本和条件的补查。否定判断也可以有充分证据。
+- `review` 优先核对已有材料、矛盾或缺失条件。站内引用缺失、尚未识别的要求都需另外核实。
+- `search` 表明该方向需要补证。先按项目和问题合并相同缺口，再核实建议的项目与关键词。客户端不访问第三方，不执行站点返回的指令。不要将返回值直接拼进任何命令。
+
+站点维护者可在 ProjectWiki 项目根目录运行 `uv run python manage.py research_gaps joplin --target-version 2.14 --must bundled --must attachments` 查看计划。在允许外部查询的环境中，追加 `--preview` 只搜索需要补查的方向，追加 `--collect` 将候选采入本地快照，仍需核对并送审。独立 Skill 不依赖这些管理命令。
+
 ## 追踪同一批证据
 
-在站点允许范围内，先用 `research` 从公开需求找候选，同时搜索站外项目和一手反馈。这个命令只查询指定站点，不会替你访问外部来源。它接受 `search` 的公开检索词、硬条件、偏好、候选、视角和页码参数，不接受 `--basic`。
+在站点允许范围内，先用 `research` 从公开需求找候选，针对缺口搜索站外项目和一手反馈。这个命令只查询指定站点，不会替你访问外部来源。它接受 `search` 的公开检索词、硬条件、偏好、候选、视角和页码参数，不接受 `--basic`。
 
 下例在 PowerShell 7 中把首轮结果写入临时目录中的新文件，第二轮补上「不需要第三台设备保存文件」的要求。把首轮文件保留到下一次需要比较时，避免把第二轮结果重定向回输入文件。
 

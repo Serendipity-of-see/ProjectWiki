@@ -6,6 +6,7 @@ from django.conf import settings
 
 from .discovery.retrieval import needs
 from .discovery.types import Dataset, Product
+from .follow_up import home_keys
 from .import_contract import checked
 from .inputs import source_identity
 from .runtime import PROPAGATE
@@ -61,7 +62,8 @@ def discover(q, products, *, adapters=None):
     owners = {}
     for product in products:
         if product.homepage:
-            owners.setdefault(source_identity(product.homepage), set()).add(product.slug)
+            for identity in home_keys(product.homepage):
+                owners.setdefault(identity, set()).add(product.slug)
     results = []
     for url in urls:
         row = leads[url]

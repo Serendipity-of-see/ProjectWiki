@@ -32,6 +32,14 @@ def snapshot():
     return snapshot_file("github")
 
 
+def research_project(home):
+    project = home.removeprefix("https://github.com/")
+    match = _TARGET.fullmatch(project)
+    if match and project == match[1] and project.split("/")[1] not in (".", ".."):
+        return project
+    return ""
+
+
 def validate_discovery(project, query):
     from .github_search import validate
 

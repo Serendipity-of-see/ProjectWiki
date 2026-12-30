@@ -7,7 +7,7 @@ from uuid import UUID
 from django.conf import settings
 from django.core import signing
 
-from . import contracts, preferences, research_extensions, runtime
+from . import contracts, follow_up, preferences, research_extensions, runtime
 from .discovery import selection
 from .discovery.methods import choices_for
 from .discovery.projection import citation
@@ -197,12 +197,14 @@ def report(request, query, known, *, compact=False):
         "grouping" in runtime.active(request) and preferences.current(request)["grouping"] != "off"
     )
     results, evidence = [], {}
+    routes = follow_up.routes(request, by_slug.values())
     for item in page["results"]:
         product = by_slug.get(item["slug"])
         if product is None:
             continue
         row, sources = _candidate(request, item, product, grouped, known, compact)
         research_extensions.assess(request, product, row, sources, target)
+        row["follow_up"] = follow_up.plan(row, routes.get(product.slug))
         row["matched"] = pipeline.hints(product, query["q"])
         results.append(row)
         evidence.update((ref["entry_id"], ref) for ref in sources)

@@ -7,6 +7,8 @@ from urllib.parse import urlsplit
 from django.core.validators import URLValidator
 
 from . import children, runtime
+from .coverage_policy import UNPINNED
+from .discovery.projection import citation
 
 
 def leads(request, query, products):
@@ -97,6 +99,27 @@ def scoped(request, product, target):
     )
 
 
+def _action(item, check, target):
+    """Legacy policies provide advice only. A gap alone never authorizes search."""
+    state = item["state"]
+    if "action" not in item and "need" not in item:
+        return ("stop", "covered") if state == "enough" else ("review", "review")
+    action, need = item["action"], item["need"]
+    if state == "enough" and (action, need) == ("stop", "covered"):
+        return action, need
+    if state != "enough" and (action, need) == ("review", "review"):
+        return action, need
+    if action != "search" or target.strip().casefold() in UNPINNED or not check.get("known", True):
+        raise ValueError("Unsupported scope for search")
+    if (state, need) in {("gap", "missing"), ("recheck", "version")} or (
+        state == "gap"
+        and (check["verdict"], need)
+        in {("yes", "continued"), ("unknown", "continued"), ("no", "failure")}
+    ):
+        return action, need
+    raise ValueError("Invalid research action")
+
+
 def assess(request, product, row, sources, target):
     """Never promote a historical verdict when the applicable evidence is missing."""
     checks = row["checks"]
@@ -118,7 +141,8 @@ def assess(request, product, row, sources, target):
             ):
                 raise ValueError("Unsupported assessment")
             if state == "enough" and (
-                not target
+                target.strip().casefold() in UNPINNED
+                or not check.get("known", True)
                 or not refs
                 or check["verdict"] not in {"yes", "no"}
                 or set(refs) != set(cited)
@@ -130,8 +154,24 @@ def assess(request, product, row, sources, target):
                 )
             ):
                 raise ValueError("No evidence to pause")
+            action, need = _action(item, check, target)
+            # Keep unincorporated reports distinct from the verdict's citations.
+            review_sources = []
+            if action == "review" and check.get("known", True):
+                review_sources = [
+                    citation(s)
+                    for s in current.values()
+                    if s.entry_id not in refs
+                    and s.source_type in {"experience", "feedback"}
+                    and {check["key"], check["label"]}.intersection(s.tags)
+                    and scopes[s.entry_id] in {"exact", "unknown", "unspecified"}
+                ]
+                review_sources.sort(key=lambda ref: scopes[ref["entry_id"]] != "exact")
             clean.append(
                 {
+                    "review_sources": review_sources[:5],
+                    "action": action,
+                    "need": need,
                     "key": item["key"],
                     "label": check["label"],
                     "state": state,

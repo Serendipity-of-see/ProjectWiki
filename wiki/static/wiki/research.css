@@ -16,6 +16,13 @@
 .report-tools .actions { font-size:13px }
 .report .status { font-size:13px; background:var(--soft); padding:3px 12px; border-radius:6px }
 .report h2 a { color:var(--ink) }
+.follow-up { margin:16px 0; padding:14px; background:var(--soft); border-radius:7px }
+.follow-up h3 { margin:0 0 10px }
+.follow-up ul { list-style:none; margin:0; padding:0 }
+.follow-up li { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.6fr); gap:12px }
+.follow-up li + li { border-top:1px solid var(--line); margin-top:10px; padding-top:10px }
+.follow-up .terms { margin-top:5px; font-size:13px }
+.follow-up code { white-space:normal; overflow-wrap:anywhere; user-select:all }
 .field-grid { display:grid; grid-template-columns:minmax(0,1.65fr) minmax(0,1fr); gap:28px; margin-top:16px; border-top:1px solid var(--line) }
 .field-grid aside { padding-left:24px; border-left:1px solid var(--line) }
 .gap { margin:8px 0; border-left:3px solid var(--edge); padding-left:10px }
@@ -30,6 +37,7 @@
 .field-source[open] { background:var(--soft); border-radius:7px; padding:12px; margin:6px 0 }
 .field-source a,.all-evidence { display:inline-block; margin-top:8px; font-size:13px }
 @media(max-width:780px) {
+  .follow-up li { grid-template-columns:minmax(0,1fr); gap:4px }
   .question,.report { padding:15px }
   .field-grid { grid-template-columns:minmax(0,1fr); gap:0 }
   .field-grid aside { border-left:0; border-top:1px solid var(--line); padding:0 }

@@ -25,6 +25,7 @@ def _check(term, finding, claims):
         "key": term.key,
         "label": term.label,
         "required": term.required,
+        "known": term.known,
         "verdict": finding.verdict,
         "reason": finding.reason,
         "claims": list(finding.claims),
