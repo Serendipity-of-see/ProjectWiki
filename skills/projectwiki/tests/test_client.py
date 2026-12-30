@@ -158,6 +158,40 @@ class ClientTest(unittest.TestCase):
         self.assertEqual(self.calls[0][:3], ("POST", "/api/v1/analyze", None))
         self.assertEqual(json.loads(self.calls[0][3]), {"text": text})
 
+    def test_similar_is_opt_in_and_never_forwarded(self):
+        phrase = "按月保留"
+        hint = dict(
+            phrase=phrase, source="每月留一份", id=str(uuid4()), reused=False, reason="需核对"
+        )
+        item = dict(phrase=phrase, key="monthly", required=True, label="逐月存档")
+        data = dict(mode="analysis", items=[item], warnings=[], producers=[], similar=[hint])
+        with patch.object(wiki, "request", return_value=data) as request:
+            self.assertEqual(json.loads(self.invoke("analyze", phrase, "--similar")), data)
+            request.assert_called_once()
+            self.assertEqual(
+                json.loads(request.call_args.kwargs["body"]),
+                dict(text=phrase, include_similar=True),
+            )
+            self.invoke("analyze", phrase, expected=1)
+            for rows in (
+                None,
+                [hint] * 25,
+                [None],
+                [dict(hint, phrase=[])],
+                [dict(hint, phrase="新要求")],
+                [dict(hint, source="a" * 601)],
+                [dict(hint, id=uuid4().hex)],
+                [dict(hint, reused=1)],
+                [dict(hint, reason="a" * 181)],
+                [dict(hint, action="stop")],
+            ):
+                data["similar"] = rows
+                self.assertNotIn(
+                    "每月留一份", self.invoke("analyze", phrase, "--similar", expected=1)
+                )
+            del data["similar"]
+            self.assertEqual(json.loads(self.invoke("analyze", phrase, "--similar")), data)
+
     def test_analyze_rejects_invented_conditions_or_malformed_responses(self):
         for text in (" ", "测" * 601):
             self.invoke("analyze", text, expected=1)

@@ -11,12 +11,12 @@ from django.test import LiveServerTestCase, override_settings
 from rest_framework.authtoken.models import Token
 
 from skills.projectwiki.scripts import projectwiki as skill
-from wiki import ai_rules
+from wiki import ai_rules, workflow
 from wiki.analysis_artifacts import share
 from wiki.feedback_artifacts import current_feedback, publish_groups
 from wiki.models import Relation, Revision, Software, Submission
 from wiki.samples import populate
-from wiki.test_workflow import account
+from wiki.test_workflow import account, post, source
 
 DRAFT = settings.BASE_DIR / "skills/projectwiki/references/backup.json"
 
@@ -27,6 +27,21 @@ class Terminal(io.StringIO):
 
 
 class SkillHttpTest(LiveServerTestCase):
+    def test_similar_only_reuses_equivalent_requirement(self):
+        editor = account("editor", "edit_analysis")
+        reviewer = account("reviewer", "review_source")
+        populate(editor, reviewer)
+        self.token = Token.objects.create(user=account("agent")).key
+        phrase = "必须按月保留"
+        draft = post(account("writer"), source(software="joplin-backup", text=phrase))
+        row = workflow.review(reviewer, draft["revision_id"], "accept")
+        shared = share(editor, row, "align", rules=ai_rules, phrase=phrase)
+        for question, reused in (("需要每月留一份", True), ("最好每月留一份", False)):
+            data = json.loads(self.invoke("analyze", question, "--similar"))
+            self.assertEqual(data["similar"][0]["id"], str(shared.pk))
+            self.assertIs(data["similar"][0]["reused"], reused)
+            self.assertIs(data["items"][0]["required"], reused)
+
     def test_analyze_offline(self):
         populate(account("editor", "edit_analysis"), account("reviewer", "review_source"))
         self.token = Token.objects.create(user=account("agent")).key

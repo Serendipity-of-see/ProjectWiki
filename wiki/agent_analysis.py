@@ -1,6 +1,6 @@
 """Read public suggestions before computing gaps. Never promote them to evidence."""
 
-from . import ai_rules, analysis_artifacts
+from . import ai_rules, analysis_artifacts, semantic_reuse
 from .analysis import Session
 
 
@@ -20,26 +20,35 @@ def _resolve(task, rows):
 class AgentSession(Session):
     """A public request may reuse shared outputs but never private caches or models."""
 
-    def __init__(self, rules):
+    def __init__(self, rules, *, rankers=None):
         super().__init__(rules)
+        self.rankers = rankers
+        self.similar = []
+        self.related = {}
         self.alignments = {}
         self.references = []
 
     def prepare_alignment(self, items, terms):
         self.alignments = analysis_artifacts.lookup(
-            "align", phrases=[i["phrase"] for i in items], terms=terms
+            "align", phrases=[i["phrase"] for i in items], terms=terms, text=self.text
+        )
+        self.related, self.similar = semantic_reuse.suggest(
+            self.rankers, self.text, items, terms, self.alignments, self.warnings
         )
 
     def run(self, task, payload):
         if task == "decompose":
             text = payload["text"]
+            self.text = text
             rows = analysis_artifacts.lookup(task, text=text).get(text, [])
             rows = [r for r in rows if not ai_rules.has_uncovered_text(text, r["payload"]["items"])]
         elif task == "align":
-            rows = self.alignments.get(payload["phrase"], [])
+            rows = self.alignments.get(payload["phrase"]) or self.related.get(payload["phrase"], [])
         else:
             return super().run(task, payload)
         state, ids, result = _resolve(task, rows)
+        if task == "align" and payload["phrase"] in self.related:
+            state = "similar"
         if state == "missing":
             return super().run(task, payload)
         if state == "conflict":

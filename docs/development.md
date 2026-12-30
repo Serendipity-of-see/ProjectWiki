@@ -1,4 +1,6 @@
-# ProjectWiki v0.16 开发说明
+# ProjectWiki v0.17 开发说明
+
+[相似需求检索与复用](../49-相似需求检索与复用.md)说明如何替换分析子插件、维护等价表达，以及使用 `include_similar` 核对每次复用。
 
 [Agent 复用流程](../48-Agent优先复用共享分析.md)说明分析和调研接口如何优先使用共享结果，以及如何通过 `GET /api/v1/analysis/<uuid>` 回查当前有效的结果。
 

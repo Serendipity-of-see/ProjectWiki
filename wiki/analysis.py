@@ -130,7 +130,10 @@ class Session:
                 if self.rules is ai_rules:
                     raise
                 self.warnings.append(f"{task} 分析插件异常，已改用内置规则。")
-                answer = ai_rules.analyze(task, payload), f"{task}/rules@{API_VERSION}"
+                answer = (
+                    ai_rules.analyze(task, payload),
+                    f"{task}/rules@{ai_rules.ALGORITHM_VERSION}",
+                )
         result, producer = answer
         if producer not in self.producers:
             self.producers.append(producer)

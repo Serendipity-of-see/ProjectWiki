@@ -102,6 +102,13 @@ _BUILTINS = {
     "workspace": "wiki.workspace",
 }
 # Anonymous requests only invoke the offline provider. Model calls are operator-only.
+PROJECTWIKI_SEMANTIC_PLUGINS = {"similar": "wiki.similar_needs"}
+# Narrow, reviewed equivalences. Search aliases alone do not authorize substitution.
+PROJECTWIKI_EQUIVALENT_PHRASES = {
+    "monthly": ("按月保留", "每月留一份", "每月保留一份", "每个月保存一份备份"),
+    "offline": ("错时同步", "两端错时上线也能同步", "设备不同时在线也能同步"),
+    "retention": ("保留策略", "备份保留规则"),
+}
 PROJECTWIKI_AI_PROVIDERS = {
     "ollama": "wiki.ai_providers.ollama",
     "deepseek": "wiki.ai_providers.deepseek",

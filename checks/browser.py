@@ -471,6 +471,48 @@ class HandoffBrowserTest(StaticLiveServerTestCase):
             expect(self.page.locator("section:target")).to_be_visible()
             browser.close()
 
+    def test_similar_alignment(self):
+        from wiki import ai_rules, workflow
+        from wiki.analysis_artifacts import share
+        from wiki.test_workflow import post, source
+
+        phrase = "必须按月保留"
+        proposal = post(
+            self.users["writer"],
+            source(
+                software="joplin-backup",
+                source_type="feedback",
+                text=phrase,
+                url="https://example.org/backup/monthly",
+            ),
+        )
+        revision = workflow.review(self.users["reviewer"], proposal["revision_id"], "accept")
+        item = share(self.users["editor"], revision, "align", rules=ai_rules, phrase=phrase)
+        with sync_playwright() as driver:
+            browser = driver.chromium.launch(channel="chrome", headless=True)
+            self.page = browser.new_page(viewport={"width": 390, "height": 844})
+            self.go("/research/analyze/")
+            for question, status in (
+                ("需要每月留一份", "已复用相似表达的对齐结果"),
+                ("最好每月留一份", "相似表达仅供参考，未复用"),
+            ):
+                self.page.locator("#need").fill(question)
+                self.click("分析需求")
+                row = self.page.locator(".follow-up")
+                expect(row).to_contain_text(status)
+                expect(row.locator("a")).to_have_attribute("href", f"/api/v1/analysis/{item.pk}")
+                expect(row.locator("a")).to_contain_text(phrase)
+                expect(row.locator('input[value="monthly"]')).to_be_visible()
+                expect(row.locator("input:checked")).to_have_count(0)
+                if question == "需要每月留一份":
+                    self.save("semantic-reuse")
+                self.assertLessEqual(
+                    self.page.evaluate("document.documentElement.scrollWidth"), 390
+                )
+            self.page.locator(".follow-up a").click()
+            expect(self.page.locator("body")).to_contain_text(str(item.pk))
+            browser.close()
+
     def test_research(self):
         with patch("wiki.management.commands.load_research._require_demo"):
             call_command("load_research", apply=True, community=True, stdout=io.StringIO())

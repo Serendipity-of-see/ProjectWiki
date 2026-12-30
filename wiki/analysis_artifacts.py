@@ -226,10 +226,19 @@ def comparison_page(entity, before=None, *, size=20):
     }
 
 
-def lookup(task, *, text=None, phrases=None, terms=None, revision_ids=None):
+def lookup(task, *, text=None, phrases=None, terms=None, revision_ids=None, recent=None):
     """Read a batch of exact task inputs, validating graph state before returning suggestions."""
     query = Artifact.objects.filter(kind=KINDS[task])
-    if task == "align" and phrases:
+    if task == "align" and recent:
+        digest = _digest(terms)
+        query = query.filter(
+            scope__dictionary=digest,
+            inputs__entry__visible=True,
+            inputs__entry__simulated=False,
+            inputs__status="published",
+            inputs__checked_at__isnull=False,
+        ).order_by("-created_at", "pk")
+    elif task == "align" and phrases:
         digest = _digest(terms)
         query = query.filter(scope__phrase__in=phrases, scope__dictionary=digest)
     elif task == "decompose" and text:
@@ -239,16 +248,25 @@ def lookup(task, *, text=None, phrases=None, terms=None, revision_ids=None):
     else:
         return {}
     matches = defaultdict(list)
-    for item, source in active_direct(query):
+    for item, source in active_direct(query, limit=recent):
         scope = item.scope
         if scope.get("schema") != API_VERSION or not isinstance(scope.get("display"), str):
             continue
         if task == "align":
             key = scope.get("phrase")
             if (
-                key not in phrases
+                (not recent and key not in phrases)
                 or not ai_rules.intact_phrase(source.text, key)
                 or scope.get("context_dependencies") != {"analysis.terms": digest}
+            ):
+                continue
+            if (
+                text is not None
+                and source.text != text
+                and not (
+                    ai_rules.independent_clause(source.text, key)
+                    and ai_rules.independent_clause(text, key)
+                )
             ):
                 continue
             payload = {"phrase": key, "terms": terms}
@@ -261,7 +279,10 @@ def lookup(task, *, text=None, phrases=None, terms=None, revision_ids=None):
             clean = ai_rules.validate(task, payload, item.payload)
         except (TypeError, ValueError):
             continue
-        matches[key].append({"id": str(item.pk), "payload": clean})
+        match = {"id": str(item.pk), "payload": clean}
+        if task == "align":
+            match["standalone"] = source.text.strip().rstrip("。").strip() == key
+        matches[key].append(match)
     return matches
 
 

@@ -2,19 +2,31 @@
 
 import re
 
+from django.conf import settings
+
 from .discovery.types import normalize
 from .thread_signals import _statements, usage_signal
 
 PLUGIN_API = 1
+ALGORITHM_VERSION = "1.1"
+CHILD_API = ("SEMANTIC_API", 1, ("rank",))
+
+
+def child_sources():
+    return settings.PROJECTWIKI_SEMANTIC_PLUGINS
+
+
 LABELS = ("实际使用", "持续使用", "放弃使用", "遇到问题")
 _BREAK = re.compile(r"[，,；;、。！？!?\n]+|\.(?=\s|$)|并且|以及|同时还要|还要|\band\b", re.I)
 _PREFERENCE = re.compile(
-    r"最好|优先|偏好|可选|尽量|加分|有更好|非必需|非必须|"
+    r"最好|优先|偏好|可选|尽量|加分|有更好|非必需|非必须|希望|不是必须|不是必需|"
     r"\b(?:prefer(?:red|ably)?|optional|ideally|nice[ -]to[ -]have)\b",
     re.I,
 )
+_REQUIRED = re.compile(r"^(?:必须|务必|强制|要求|must\b|required\b)", re.I)
 _NEGATIVE = re.compile(
-    r"不|无需|没有|禁止|避免|排除|拒绝|不能|除外|\b(?:no|not|without|never|avoid|exclude)\b|n't\b",
+    r"不|无需|没有|禁止|避免|排除|拒绝|不能|除外|别用|别再|切勿|禁用|"
+    r"\b(?:no|not|without|never|avoid|exclude|cannot|forbid|disable)\b|n['’]t\b",
     re.I,
 )
 _ISSUE = re.compile(
@@ -67,6 +79,16 @@ def intact_phrase(text, phrase):
     return True
 
 
+def independent_clause(text, phrase):
+    """An exact substring can still have a platform or exclusion in another clause."""
+    if any(c in text for c in "?？❌✗×≤≥≠"):
+        return False
+    parts = [part for part in _parts(text, limit=0) if part]
+    return phrase in parts and all(
+        part == phrase or _PREFERENCE.match(part) or _REQUIRED.match(part) for part in parts
+    )
+
+
 def _decompose(text):
     items = {}
     for phrase in _parts(text):
@@ -78,7 +100,7 @@ def _decompose(text):
 def has_uncovered_text(text, items):
     for item in items:
         text = text.replace(item["phrase"], "", 1)
-    return any(c.isalnum() for c in _BREAK.sub("", text))
+    return bool(_BREAK.sub("", text).strip())
 
 
 def _align(phrase, terms):
@@ -153,6 +175,12 @@ def validate(task, payload, result):
                 or not intact_phrase(text, phrase.strip())
                 or phrase.strip() in clean
                 or type(row["required"]) is not bool
+                or (row["required"] and _PREFERENCE.search(phrase))
+                or (
+                    not row["required"]
+                    and _REQUIRED.match(phrase.strip())
+                    and not _PREFERENCE.search(phrase)
+                )
             ):
                 raise ValueError("需求片段重复、缺少出处或必选标记无效。")
             clean[phrase.strip()] = {"phrase": phrase.strip(), "required": row["required"]}
@@ -170,6 +198,11 @@ def validate(task, payload, result):
             not isinstance(key, str)
             or len(key) > 80
             or (key and sum(t["key"] == key for t in payload["terms"]) != 1)
+            or (
+                key
+                and _NEGATIVE.search(payload.get("phrase", ""))
+                and _align(payload["phrase"], payload["terms"])["key"] != key
+            )
         ):
             raise ValueError("条件标识不在当前候选中或有歧义。")
         return {"key": key}

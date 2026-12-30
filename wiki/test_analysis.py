@@ -121,7 +121,10 @@ class AnalysisTests(TestCase):
 
         result = Session(Replacement).requirements("按月保留")
         self.assertEqual(result["items"][0]["key"], "monthly")
-        self.assertEqual(result["producers"], ["decompose/Replacement@2", "align/rules@1"])
+        self.assertEqual(
+            result["producers"],
+            ["decompose/Replacement@2", f"align/rules@{ai_rules.ALGORITHM_VERSION}"],
+        )
         self.assertTrue(result["warnings"])
         self.assertNotIn("secret", str(result))
 

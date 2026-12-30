@@ -4,11 +4,12 @@ from django.http import Http404, HttpResponseBadRequest
 from django.shortcuts import render
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_http_methods
+from rest_framework import serializers
 from rest_framework.decorators import api_view, permission_classes
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 
-from . import analysis_artifacts, artifacts, runtime
+from . import analysis_artifacts, artifacts, children, runtime
 from .agent_analysis import AgentSession
 from .inputs import StrictSerializer, Text
 from .models import Artifact
@@ -16,13 +17,14 @@ from .models import Artifact
 
 class Question(StrictSerializer):
     text = Text(max_length=600)
+    include_similar = serializers.BooleanField(default=False)
 
 
 def _session(request):
     active = runtime.active(request)
     if not {"discovery", "analysis", "research"} <= active.keys():
         raise Http404
-    return AgentSession(active["analysis"])
+    return AgentSession(active["analysis"], rankers=children.active("analysis", request))
 
 
 @never_cache
@@ -54,7 +56,10 @@ def analyze_api(request):
     question = Question(data=request.data)
     question.is_valid(raise_exception=True)
     try:
-        return Response(session.requirements(question.validated_data["text"]))
+        result = session.requirements(question.validated_data["text"])
+        if question.validated_data["include_similar"]:
+            result["similar"] = session.similar
+        return Response(result)
     except ValueError:
         return Response({"detail": "无法拆分，请提供明确的需求。"}, status=400)
 
@@ -78,6 +83,7 @@ def analyze_form(request):
                 raise ValueError
             context["suggestions"] = session.requirements(question.validated_data["text"])
             context["references"] = session.references
+            context["similar"] = session.similar
         except ValueError:
             context["error"] = "请填写 1 至 600 字的明确需求。"
     return render(request, "wiki/analyze.html", context)

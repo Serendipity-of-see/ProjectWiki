@@ -141,7 +141,7 @@ class AgentReuseTests(TestCase):
         ):
             self.save("align", "必须按月保留")
         result = self.analyze()
-        self.assertIn("decompose/rules@1", result["producers"])
+        self.assertIn(f"decompose/rules@{ai_rules.ALGORITHM_VERSION}", result["producers"])
         self.assertIn("align/conflict/", str(result["producers"]))
         self.assertEqual(result["items"][0]["key"], "")
         self.assertTrue(result["warnings"])

@@ -22,6 +22,15 @@
           <div>{{ item.phrase }}</div>
           {% if item.key %}<label><input type="checkbox" name="{% if item.required %}must{% else %}prefer{% endif %}" value="{{ item.key }}"> {% if item.required %}必须{% else %}偏好{% endif %} · {{ item.label }}</label>
           {% else %}<div class="muted">未匹配到唯一条件</div>{% endif %}
+          {% for ref in similar %}
+            {% if ref.phrase == item.phrase %}
+              <p class="terms">
+                <strong>{% if ref.reused %}已复用相似表达的对齐结果{% else %}相似表达仅供参考，未复用{% endif %}</strong>
+                · <a href="{% url 'analysis_reference' ref.id %}">查看「{{ ref.source }}」的分析依据</a>
+                <br>{{ ref.reason }}
+              </p>
+            {% endif %}
+          {% endfor %}
         </div>
       {% endfor %}
       <div class="row"><button class="primary">用所选条件调研</button>
