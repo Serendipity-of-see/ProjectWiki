@@ -118,6 +118,13 @@ PROJECTWIKI_EQUIVALENT_PHRASES = {
     "offline": ("错时同步", "两端错时上线也能同步", "设备不同时在线也能同步"),
     "retention": ("保留策略", "备份保留规则"),
 }
+# Search aliases can be broader than the condition. Only approve specific auto mappings.
+PROJECTWIKI_AUTO_PHRASES = {
+    **PROJECTWIKI_EQUIVALENT_PHRASES,
+    "attachments": ("长期恢复附件", "长期恢复全部附件"),
+    "bundled": ("随附备份插件", "无需额外装插件"),
+    "per_folder": ("按目录分流", "按文件夹限制网络"),
+}
 PROJECTWIKI_AI_PROVIDERS = {
     "ollama": "wiki.ai_providers.ollama",
     "deepseek": "wiki.ai_providers.deepseek",

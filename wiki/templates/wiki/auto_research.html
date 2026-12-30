@@ -1,0 +1,54 @@
+{% extends shell_template %}
+{% load static %}
+{% block title %}自动调研{% endblock %}
+{% block styles %}<link rel="stylesheet" href="{% static 'wiki/research.css' %}">{% endblock %}
+{% block main %}
+<div class="research">
+  <div class="row"><h1>自动调研</h1><a href="{% url 'research' %}">手动选择条件</a></div>
+  <p class="muted">先查站内历史，再按版本和用法核对证据。此页不会向外部网站发送需求。</p>
+  <form method="post" class="panel question">
+    {% csrf_token %}
+    <div class="ask">
+      <input type="text" name="text" required maxlength="600" aria-label="自然语言需求" value="{{ text }}" placeholder="例如，无需另装备份插件，最好长期恢复附件">
+      <button class="primary">开始调研</button>
+    </div>
+    <div class="row tools">
+      <label>软件标识 <input name="candidate" value="{{ candidate }}" placeholder="可选，如 joplin" maxlength="100"></label>
+      <label>目标版本 <input name="target_version" value="{{ target_version }}" placeholder="可选，如 2.14" maxlength="100"></label>
+    </div>
+    {% if error %}<p role="alert">{{ error }}</p>{% endif %}
+  </form>
+  {% if auto %}
+    <h2>需求拆解</h2>
+    {% for item in auto.analysis.items %}
+      <p><strong>{% if item.required %}必须{% else %}偏好{% endif %}</strong> · {{ item.phrase }} → {{ item.label|default:"需核对" }}</p>
+    {% endfor %}
+    {% for warning in auto.analysis.warnings %}<p class="notice">{{ warning }}</p>{% endfor %}
+    {% for warning in auto.warnings %}<p class="notice">{{ warning }}</p>{% endfor %}
+    {% for warning in auto.report.warnings %}<p class="notice">{{ warning }}</p>{% endfor %}
+    {% for row in auto.report.results %}
+      <article class="panel report">
+        <div class="row"><h2><a href="{% url 'detail' row.slug %}">{{ row.name }}</a></h2><span>{{ row.slug }} · {{ row.path_label }} {{ target_version }}</span></div>
+        <p>{{ row.reason }}</p>
+        {% for step in row.follow_up %}
+          <p><strong>{% if step.action == "stop" %}复用证据{% elif step.action == "search" %}待补查{% else %}先核对{% endif %} · {{ step.label }}</strong>　{{ step.reason }}</p>
+          {% for ref in auto.report.evidence %}{% if ref.entry_id in step.evidence %}
+            <p><a href="{% url 'record' ref.entry_id %}?revision={{ ref.number }}">{{ ref.title }} · 第 {{ ref.number }} 版</a></p>
+          {% endif %}{% endfor %}
+          {% for ref in step.review_sources %}<p><a href="{% url 'record' ref.entry_id %}?revision={{ ref.number }}">待核对 · {{ ref.title }}</a></p>{% endfor %}
+        {% endfor %}
+      </article>
+    {% endfor %}
+    <h2>历史线索</h2>
+    {% for warning in auto.history.warnings %}<p class="notice">{{ warning }}</p>{% endfor %}
+    {% for hit in auto.history.results %}
+      <details class="panel report">
+        <summary>{{ hit.title }} · {{ hit.software|default:"功能" }} {{ hit.producer }}</summary>
+        <p>{{ hit.excerpt }}</p>
+        <a href="{{ hit.href }}">查看记录</a>
+        {% if hit.revision_ids %} · 原始修订 {{ hit.revision_ids|join:"、" }}{% endif %}
+      </details>
+    {% endfor %}
+  {% endif %}
+</div>
+{% endblock %}

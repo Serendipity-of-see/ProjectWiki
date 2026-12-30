@@ -223,8 +223,13 @@ def history(site, query, kind):
     if not valid_text(query, 240):
         raise ClientError("请提供 1 至 240 字的公开检索词。")
     data = request(site, "history", body=serialize({"q": query, "kind": kind}).encode("utf-8"))
+    return _history_response(data, kind)
+
+
+def _history_response(data, kind):
     if (
-        data.keys() != {"mode", "results", "warnings"}
+        not isinstance(data, dict)
+        or data.keys() != {"mode", "results", "warnings"}
         or data["mode"] != "history"
         or not isinstance(data["results"], list)
         or len(data["results"]) > 30
@@ -244,6 +249,12 @@ def analyze(site, text, *, similar=False):
     if similar:
         payload["include_similar"] = True
     data = request(site, "analyze", body=serialize(payload).encode("utf-8"))
+    return _analysis_response(data, text, similar=similar)
+
+
+def _analysis_response(data, text, *, similar=False):
+    if not isinstance(data, dict):
+        raise ClientError("需求分析响应格式无效，请手动核对。")
     expected = {"mode", "items", "warnings", "producers"}
     if similar and "similar" in data:
         expected.add("similar")
@@ -301,13 +312,71 @@ def research(site, query, since):
         if target:
             data["unapplied_target_version"] = target
         return data
+    return _research_response(data, site)
+
+
+def _research_response(data, site):
     if (
-        data.get("mode") != "research"
+        not isinstance(data, dict)
+        or data.get("mode") != "research"
         or not isinstance(data.get("results"), list)
         or not isinstance(data.get("evidence"), list)
     ):
         raise ClientError("调研响应缺少候选或证据列表。")
     checkpoint(data, site)
+    return data
+
+
+def auto_research(site, text, candidate, target):
+    """Make exactly one request, preserving the report with locally checked directions."""
+    if not valid_text(text, 600):
+        raise ClientError("请提供 1 至 600 字的公开需求。")
+    if candidate and not re.fullmatch(r"[A-Za-z0-9_-]{1,100}", candidate):
+        raise ClientError("请提供单个软件标识。")
+    if target and (not candidate or not valid_text(target, 100)):
+        raise ClientError("核对版本时请提供一个候选和有效版本。")
+    target = target.strip()
+    payload = {"text": text, "candidate": candidate, "target_version": target}
+    data = request(site, "auto-research", body=serialize(payload).encode("utf-8"))
+    if (
+        data.keys() != {"mode", "analysis", "history", "report", "warnings"}
+        or data["mode"] != "auto"
+        or not isinstance(data["warnings"], list)
+        or not all(valid_text(w) for w in data["warnings"])
+    ):
+        raise ClientError("自动调研响应格式无效。")
+    _analysis_response(data["analysis"], text)
+    _history_response(data["history"], "all")
+    if data["report"] is not None:
+        report = _research_response(data["report"], site)
+        if report.get("target_version", "") != target:
+            raise ClientError("调研报告与指定版本不符。")
+        expected = {}
+        for item in data["analysis"]["items"]:
+            key = item["key"]
+            expected[key] = item["required"] or expected.get(key, False)
+        if not expected or "" in expected or report.get("unrecognized") or not report["results"]:
+            raise ClientError("调研报告缺少明确的需求或候选。")
+        for row in report["results"]:
+            checks = row.get("checks") if isinstance(row, dict) else None
+            if (
+                not isinstance(checks, list)
+                or len(checks) != len(expected)
+                or any(
+                    not isinstance(c, dict)
+                    or not isinstance(c.get("key"), str)
+                    or type(c.get("required")) is not bool
+                    for c in checks
+                )
+                or {c["key"]: c["required"] for c in checks} != expected
+            ):
+                raise ClientError("报告中的条件与需求不一致。")
+        plan = research_plan(report, target)
+        for row, checked in zip(report["results"], plan["results"], strict=True):
+            if candidate and row.get("slug") != candidate:
+                raise ClientError("调研报告与指定候选不符。")
+            row["follow_up"] = checked["follow_up"]
+        report["warnings"] = plan["warnings"]
     return data
 
 
@@ -667,6 +736,10 @@ def parse_args(argv):
         "--site", type=site_origin, help="站点根地址，远端仅限 HTTPS。离线 preview 可省略"
     )
     commands = parser.add_subparsers(dest="action", required=True)
+    auto = commands.add_parser("auto", help="一次请求查看需求拆解、历史线索和可用的调研报告")
+    auto.add_argument("text", help="1 至 600 字的公开需求")
+    auto.add_argument("--candidate", default="", help="限定一个软件标识")
+    auto.add_argument("--target-version", default="", help="指定候选的版本")
     lookup = commands.add_parser("history", help="匿名检索站内公开记录，仅显示线索")
     lookup.add_argument("q", help="1 至 240 字的公开检索词")
     lookup.add_argument("--kind", choices=("all", *HISTORY_KINDS), default="all")
@@ -723,7 +796,11 @@ def main(argv=None):
             raise ClientError(
                 "需要用户直接操作交互终端。可用 preview 离线核对，或前往网站手动操作。"
             )
-        if args.action == "history":
+        if args.action == "auto":
+            print(
+                serialize(auto_research(args.site, args.text, args.candidate, args.target_version))
+            )
+        elif args.action == "history":
             print(serialize(history(args.site, args.q, args.kind)))
         elif args.action == "analyze":
             print(serialize(analyze(args.site, args.text, similar=args.similar)))

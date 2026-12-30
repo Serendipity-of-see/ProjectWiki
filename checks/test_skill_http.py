@@ -28,6 +28,32 @@ class Terminal(io.StringIO):
 
 
 class SkillHttpTest(LiveServerTestCase):
+    def test_auto_single_request_real_site_and_web_form(self):
+        self.token = Token.objects.create(user=account("agent")).key
+        with TemporaryDirectory() as folder, self.settings(LOCAL=Path(folder)):
+            populate(account("editor", "edit_analysis"), account("reviewer", "review_source"))
+            call_command("sync_indexes", stdout=io.StringIO())
+            text = "无需另装备份插件，最好长期恢复附件"
+            data = json.loads(
+                self.invoke("auto", text, "--candidate", "joplin", "--target-version", "2.14")
+            )
+            self.assertEqual(
+                [s["action"] for s in data["report"]["results"][0]["follow_up"]], ["stop", "search"]
+            )
+            self.assertTrue(data["history"]["results"])
+            self.assertTrue(
+                all(r["software"] in ("", "joplin") for r in data["history"]["results"])
+            )
+            page = self.client.post(
+                "/research/auto/", dict(text=text, candidate="joplin", target_version="2.14")
+            )
+            self.assertContains(page, "复用证据")
+            self.assertContains(page, "待补查")
+            self.assertIn("no-store", page["Cache-Control"])
+            self.assertEqual(
+                self.client.post("/research/auto/", {"text": ["a", "b"]}).status_code, 400
+            )
+
     def test_history_merges_public_fields_only(self):
         from wiki import history_documents
 

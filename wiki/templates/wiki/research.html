@@ -4,7 +4,7 @@
 {% block styles %}<link rel="stylesheet" href="{% static 'wiki/research.css' %}">{% endblock %}
 {% block main %}
 <div class="research">
-  <div class="row"><h1>需求调研</h1><div class="actions">{% if plugins.indexes.HISTORY_API == 1 %}<a class="outline" href="{% url 'history' %}">检索已有记录</a>{% endif %}{% if plugins.analysis %}<a class="outline" href="{% url 'analyze_form' %}">拆解需求</a>{% endif %}<a class="outline" href="{% url 'explore' %}">返回探索</a></div></div>
+  <div class="row"><h1>需求调研</h1><div class="actions">{% if plugins.indexes.HISTORY_API == 1 %}<a class="outline" href="{% url 'history' %}">检索已有记录</a>{% endif %}{% if plugins.analysis %}<a class="outline" href="{% url 'auto_research' %}">自动调研</a><a class="outline" href="{% url 'analyze_form' %}">拆解需求</a>{% endif %}<a class="outline" href="{% url 'explore' %}">返回探索</a></div></div>
   <p class="muted">先从已收录的原文找候选。短语命中只解释为何入选，必须条件单独核对。{% if demo %}演示预载的审核流程为模拟，出处可回查。{% endif %}</p>
   <form method="get" class="panel question">
     <div class="ask"><input aria-label="描述需求" type="search" name="q" maxlength="240" value="{{ q }}" placeholder="例如，安卓手机和电脑不同时在线，怎么同步笔记？"><button class="primary">查找候选</button></div>

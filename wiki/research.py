@@ -172,19 +172,23 @@ def _candidate(request, item, product, grouped, known, compact):
     )
 
 
-def report(request, query, known, *, compact=False):
+def pipeline_for(request):
+    defaults = {}
+    if settings.PROJECTWIKI_METHOD_DEFAULTS.get(
+        "retrieval"
+    ) == "default" and "needs" in choices_for("retrieval"):
+        defaults["retrieval"] = "needs"
+    return runtime.discovery_pipeline(request, defaults=defaults)
+
+
+def report(request, query, known, *, compact=False, review_hits=None):
     query = dict(query)
     target = query.pop("target_version", "")
     if "research" not in runtime.active(request):
         return None
     if getattr(runtime.active(request)["discovery"], "METHOD_API", None) != 1:
         return None
-    defaults = {}
-    if settings.PROJECTWIKI_METHOD_DEFAULTS.get(
-        "retrieval"
-    ) == "default" and "needs" in choices_for("retrieval"):
-        defaults["retrieval"] = "needs"
-    pipeline = runtime.discovery_pipeline(request, defaults=defaults)
+    pipeline = pipeline_for(request)
     by_slug = {p.slug: p for p in pipeline.data.products}
     if target and "coverage" in runtime.active(request):
         pipeline.data = replace(
@@ -210,6 +214,10 @@ def report(request, query, known, *, compact=False):
         row, sources, picked = _candidate(request, item, product, grouped, known, compact)
         feedback.extend(picked)
         research_extensions.assess(request, product, row, sources, target)
+        if review_hits is not None and target:
+            research_extensions.review_local(
+                request, product, row, target, pipeline.data.conditions, review_hits
+            )
         row["follow_up"] = follow_up.plan(row, routes.get(product.slug))
         row["matched"] = pipeline.hints(product, query["q"])
         results.append(row)

@@ -55,7 +55,7 @@ class LocalSite(BaseHTTPRequestHandler):
             return
         if self.server.mode == "echo":
             response = {"error": auth}
-        elif self.path == "/api/v1/history":
+        elif self.path in ("/api/v1/history", "/api/v1/auto-research"):
             response = self.server.mode
         elif self.path == "/api/v1/analyze":
             response = {
@@ -150,6 +150,42 @@ class ClientTest(unittest.TestCase):
         self.assertEqual(result, expected, output)
         self.prompted = prompt.called
         return output
+
+    def test_auto_uses_one_anonymous_request_and_checks_nested_payload(self):
+        self.server.mode = dict(
+            mode="auto",
+            analysis=dict(mode="analysis", items=[], warnings=[], producers=[]),
+            history=dict(mode="history", results=[], warnings=[]),
+            report=None,
+            warnings=["原文待核对"],
+        )
+        self.assertEqual(json.loads(self.invoke("auto", "同步", tty=False)), self.server.mode)
+        self.assertEqual(len(self.calls), 1)
+        self.assertEqual(self.calls[0][:3], ("POST", "/api/v1/auto-research", None))
+        self.invoke("auto", "同步", "--target-version", "1", expected=1)
+        self.assertEqual(len(self.calls), 1)
+        self.server.mode["history"]["results"] = [{"href": "https://example.org"}]
+        self.invoke("auto", "同步", expected=1)
+        self.assertEqual(len(self.calls), 2)
+
+    def test_auto_rejects_substituted_conditions_and_preferences(self):
+        item = dict(phrase="按月保留", key="monthly", label="按月保留", required=True)
+        self.server.mode = dict(
+            mode="auto",
+            warnings=[],
+            analysis=dict(mode="analysis", items=[item], warnings=[], producers=[]),
+            history=dict(mode="history", results=[], warnings=[]),
+            report=dict(
+                mode="research",
+                site=self.site,
+                evidence=[],
+                checkpoint="token",
+                results=[dict(slug="backup", checks=[])],
+            ),
+        )
+        for key, required in (("history", True), ("monthly", False)):
+            self.server.mode["report"]["results"][0]["checks"] = [dict(key=key, required=required)]
+            self.invoke("auto", "按月保留", expected=1)
 
     def test_history_is_anonymous_and_display_only(self):
         row = dict(

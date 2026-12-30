@@ -7,8 +7,9 @@ from urllib.parse import urlsplit
 from django.core.validators import URLValidator
 
 from . import children, runtime
-from .coverage_policy import UNPINNED
+from .coverage_policy import ISSUES, UNPINNED
 from .discovery.projection import citation
+from .discovery.types import normalize
 
 
 def leads(request, query, products):
@@ -97,6 +98,51 @@ def scoped(request, product, target):
             if applicability(request, c.scope or "", target) != "different"
         ),
     )
+
+
+def review_local(request, product, row, target, terms, hits):
+    """Unincorporated wording can prompt review, never prove a claim or authorize search."""
+    if not row["coverage"]:
+        return
+    words = {
+        term.key: tuple(normalize(v) for v in (term.label, *term.aliases) if v.strip())
+        for term in terms
+    }
+    for step, check in zip(row["coverage"], row["checks"], strict=True):
+        if step["action"] not in {"search", "stop"}:
+            continue
+        matches = []
+        for source in product.sources:
+            if (
+                source.entry_id in step["evidence"]
+                or source.source_type not in {"feedback", "experience"}
+                or source.version.strip() != target.strip()
+                or (step["action"] == "stop" and not ISSUES.intersection(source.tags))
+            ):
+                continue
+            body = normalize(f"{source.title} {source.text}")
+            if (
+                any(word in body for word in words.get(step["key"], ()))
+                and applicability(request, source.version, target) == "exact"
+            ):
+                matches.append(source)
+        if matches:
+            if (
+                step["action"] == "stop"
+                and check["required"]
+                and row["status"] in {"match", "fail"}
+            ):
+                row.update(
+                    status="unknown", reason="同版本还有未纳入判断的问题反馈，请先核对原文。"
+                )
+            matches.sort(key=lambda src: src.revision_id not in hits)
+            step.update(
+                action="review",
+                need="review",
+                state="recheck",
+                reason="同版本反馈提到此功能，尚未纳入判断。请先核对原文。",
+                review_sources=[citation(source) for source in matches[:5]],
+            )
 
 
 def _action(item, check, target):

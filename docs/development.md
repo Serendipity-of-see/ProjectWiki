@@ -1,4 +1,6 @@
-# ProjectWiki v0.19 开发说明
+# ProjectWiki v0.20 开发说明
+
+新增 `POST /api/v1/auto-research`、`/research/auto/`、Skill 的 `auto` 及维护命令 `research_gaps --text`。见[自动调研与按缺口补查](../52-自动调研与按缺口补查.md)。从 v0.19 升级只需重启服务，已有索引继续可用。
 
 升级后在导入资料后运行 `uv run python manage.py sync_indexes`。默认覆盖五个独立集合。原命令的单集合返回结构可用 `--kind align` 获得。新增 `POST /api/v1/history` 和 `/research/history/`。见[历史检索与本地语义模型](../51-历史检索与本地语义模型.md)了解公开边界、请求内向量复用、插件接口和运行限制。
 

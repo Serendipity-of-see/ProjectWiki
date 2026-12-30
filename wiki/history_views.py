@@ -1,7 +1,5 @@
 """Anonymous lookup of public material. Index plugins may only suggest identifiers."""
 
-from itertools import islice, zip_longest
-
 from django.http import Http404
 from django.shortcuts import render
 from django.views.decorators.cache import never_cache
@@ -11,7 +9,8 @@ from rest_framework.decorators import api_view, permission_classes
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 
-from . import children, history_documents, runtime
+from . import runtime
+from .history_lookup import lookup
 from .inputs import StrictSerializer, Text
 
 LABELS = {
@@ -21,7 +20,6 @@ LABELS = {
     "feedback": "反馈",
     "artifact": "加工结果",
 }
-PUBLIC = ("kind", "id", "title", "excerpt", "href", "software", "revision_ids", "producer")
 
 
 class Query(StrictSerializer):
@@ -42,53 +40,6 @@ def _require(request):
         raise Http404
 
 
-def _ids(value, q):
-    if not isinstance(value, dict) or value.keys() - {q}:
-        raise ValueError
-    ids = value.get(q, [])
-    if (
-        not isinstance(ids, list)
-        or len(ids) > 64
-        or any(not isinstance(i, str) or not 1 <= len(i) <= 100 for i in ids)
-    ):
-        raise ValueError
-    return list(dict.fromkeys(ids))
-
-
-def _lookup(request, q, kind):
-    plugins = children.active("indexes", request)
-    warnings = []
-    groups = []
-    cache = {}
-    if not plugins:
-        warnings.append("未启用检索子插件，请在插件管理中选择索引。")
-    else:
-        for category in history_documents.KINDS if kind == "all" else (kind,):
-            ids = runtime.call(
-                request,
-                "indexes",
-                "retrieve",
-                plugins=plugins,
-                phrases=(q,),
-                warnings=warnings,
-                kind=category,
-                cache=cache,
-                validate=lambda value: _ids(value, q),
-            )
-            if ids is None:
-                warnings.append("索引暂不可用，结果可能不完整。")
-                break
-            if ids:
-                rows = history_documents.resolve(category, ids)
-                groups.append([{k: rows[i][k] for k in PUBLIC} for i in ids if i in rows])
-    merged = (row for batch in zip_longest(*groups) for row in batch if row is not None)
-    results = list(islice(merged, 30))
-    warnings = [m for m in warnings if isinstance(m, str) and m.strip()]
-    if not results and not warnings:
-        warnings.append("没有找到可显示的记录。索引可能尚未同步，不能据此排除已有方案。")
-    return dict(mode="history", results=results, warnings=list(dict.fromkeys(warnings)))
-
-
 @never_cache
 @api_view(["POST"])
 @permission_classes([AllowAny])
@@ -96,7 +47,7 @@ def history_api(request):
     _require(request)
     query = Query(data=request.data)
     query.is_valid(raise_exception=True)
-    return Response(_lookup(request, **query.validated_data))
+    return Response(lookup(request, **query.validated_data))
 
 
 @never_cache
@@ -114,7 +65,7 @@ def history(request):
                 status=400,
             )
         context.update(query.validated_data)
-        context.update(_lookup(request, **query.validated_data))
+        context.update(lookup(request, **query.validated_data))
         for row in context["results"]:
             row["category"] = LABELS[row["kind"]]
     return render(request, "wiki/history.html", context)

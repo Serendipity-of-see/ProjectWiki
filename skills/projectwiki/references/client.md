@@ -1,5 +1,16 @@
 # ProjectWiki 客户端
 
+## 自动调研
+
+对已允许访问的站点执行以下命令。仅使用可公开的需求文字。
+
+```powershell
+python -X utf8 -B -S skills/projectwiki/scripts/projectwiki.py --site http://127.0.0.1:8001 auto "我想找一款支持按月保留的软件"
+python -X utf8 -B -S skills/projectwiki/scripts/projectwiki.py --site http://127.0.0.1:8001 auto "无需另装备份插件，最好长期恢复附件" --candidate joplin --target-version 2.14
+```
+
+每次只向指定站点匿名请求一次。核对 analysis 中的片段、history 中的修订来源和 report.results 各候选的 follow_up。先检查三部分各自的 warnings 和外层 warnings。report 可能为空，不能据此判定没有替代品。stop 仅对该用法和版本复用原始引用，review 先看 review_sources，search 表示有缺口。客户端不跟随任何链接或执行外部采集。
+
 独立调研不用启动网站。用户指定并允许连接站点后，才运行查询和取回词条的命令。离线预览只需 Python 3.12 标准库和本地草稿。
 
 以下 PowerShell 示例从 ProjectWiki 项目根目录运行。单独使用 Skill 时，把路径改到其所在目录。请核对站点地址，示例中的端口对应本机开发站。

@@ -58,6 +58,55 @@ def _vocabulary(terms):
     }
 
 
+def verified_conditions(text, items, terms):
+    """Only advance complete, unambiguous clauses with the original modality."""
+    if (
+        not items
+        or ai_rules.has_uncovered_text(text, items)
+        or any(c in text for c in "?？❌✗×≤≥≠")
+    ):
+        return None
+    _, signatures = _vocabulary(terms)
+    permitted = {
+        term["key"]: {term["label"], *settings.PROJECTWIKI_AUTO_PHRASES.get(term["key"], ())}
+        for term in terms
+    }
+    result = {"must": [], "prefer": []}
+    for item in items:
+        phrase = item["phrase"]
+        match = signatures.get(phrase)
+        wording = phrase
+        if not match:
+            for prefix in (
+                "我想找一款支持",
+                "我想找一个支持",
+                "我想要",
+                "我需要",
+                "我希望",
+                "支持",
+                "想要",
+            ):
+                if phrase.startswith(prefix):
+                    remainder = phrase.removeprefix(prefix)
+                    if prefix.startswith("我想找"):
+                        remainder = remainder.removesuffix("的软件")
+                    wording = "希望" + remainder if prefix == "我希望" else remainder
+                    match = signatures.get(wording)
+                    break
+        if not match or match[0] != item["key"] or match[2] != item["required"]:
+            return None
+        if not any(
+            wording == prefix + word
+            for prefix in _PREFIXES[match[2]]
+            for word in permitted[match[0]]
+        ):
+            return None
+        bucket = result["must" if match[2] else "prefer"]
+        if match[0] not in bucket:
+            bucket.append(match[0])
+    return result
+
+
 def _rank(plugins, phrase, pool, vocabulary, warnings):
     ranked = []
     for name, plugin in plugins.items():

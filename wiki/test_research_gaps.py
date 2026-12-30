@@ -35,6 +35,127 @@ class ResearchGapTests(TestCase):
             patch.object(external_github, "discover_threads", return_value=([], []))
         )
 
+    def test_auto_recalls_candidates_and_only_searches_confirmed_gaps(self):
+        text = "无需另装备份插件，最好长期恢复附件"
+        response = self.client.post(
+            "/api/v1/auto-research", {"text": text}, content_type="application/json"
+        )
+        report = response.json()["report"]
+        self.assertIn("joplin", [r["slug"] for r in report["results"]])
+        self.assertTrue(
+            all(s["action"] == "review" for r in report["results"] for s in r["follow_up"])
+        )
+        self.assertTrue(response.json()["history"]["warnings"])
+        self.discover.assert_not_called()
+        plan = run_plan("--text", text, "--preview")
+        self.assertEqual(
+            [(s["required"], s["action"]) for s in plan["follow_up"]],
+            [(True, "stop"), (False, "search")],
+        )
+        self.discover.assert_called_once_with(
+            "laurent22/joplin", "restore attachments", discussions=False
+        )
+
+    def test_auto_no_search_on_covered_unsafe_or_unknown_phrases(self):
+        for text in (
+            "无需另装备份插件",
+            "不需要长期恢复附件",
+            "仅在 Android 上长期恢复附件",
+            "长期恢复附件，禁止联网",
+            "完全未知",
+            "长期恢复附件？",
+        ):
+            with self.subTest(text=text):
+                self.assertFalse(run_plan("--text", text, "--collect")["searches"])
+        with self.assertRaises(CommandError):
+            run_plan("--text", "长期恢复附件", "--must", "history", "--preview")
+        self.discover.assert_not_called()
+
+    def test_auto_unlabelled_local_hit_prompts_review_before_discovery(self):
+        call_command("sync_indexes", stdout=StringIO())
+        pending = post(
+            self.editor,
+            source(
+                software="joplin",
+                source_type="feedback",
+                version="2.14",
+                tags=[],
+                text="我试过长期恢复附件，仍有问题。",
+            ),
+        )
+        with self.captureOnCommitCallbacks(execute=True):
+            accepted = workflow.review(self.reviewer, pending["revision_id"], "accept")
+        plan = run_plan("--text", "长期恢复附件", "--preview")
+        self.assertIn(
+            str(accepted.pk),
+            [r["id"] for r in plan["history"]["results"] if r["kind"] == "feedback"],
+        )
+        step = plan["follow_up"][0]
+        self.assertEqual(step["action"], "review")
+        self.assertEqual(step["review_sources"][0]["entry_id"], str(accepted.entry_id))
+        self.assertFalse(step["evidence"])
+        self.discover.assert_not_called()
+        workflow.review(self.reviewer, accepted.pk, "withdraw", reason="撤回")
+        self.assertEqual(
+            run_plan("--text", "长期恢复附件", "--preview")["follow_up"][0]["action"], "search"
+        )
+        self.discover.assert_called_once()
+
+    def test_auto_checks_adverse_feedback_before_stopping(self):
+        pending = post(
+            self.editor,
+            source(
+                software="joplin",
+                source_type="feedback",
+                version="2.14",
+                tags=["遇到问题"],
+                text="随附备份插件无法启动。",
+            ),
+        )
+        workflow.review(self.reviewer, pending["revision_id"], "accept")
+        step = run_plan("--text", "无需另装备份插件", "--collect")["follow_up"][0]
+        self.assertEqual(step["action"], "review")
+        self.assertTrue(step["review_sources"])
+        self.discover.assert_not_called()
+
+    def test_auto_natural_language_keeps_shared_conditions_and_scope(self):
+        text = "我想找一款支持按月保留的软件"
+        data = self.client.post(
+            "/api/v1/auto-research", {"text": text}, content_type="application/json"
+        ).json()
+        self.assertTrue(data["report"]["results"])
+        self.assertEqual(data["report"]["results"][0]["checks"][0]["key"], "monthly")
+        self.assertFalse(
+            run_plan("--text", "我想找一款支持按月保留的安卓软件", "--preview")["follow_up"]
+        )
+        self.discover.assert_not_called()
+
+    def test_auto_does_not_upgrade_plain_text_to_markdown(self):
+        from .models import Condition
+
+        Condition.objects.get_or_create(
+            key="markdown",
+            defaults=dict(label="笔记原稿为本地 Markdown 文件", aliases=["本地纯文本"]),
+        )
+        result = run_plan("--text", "本地纯文本", "--preview")
+        self.assertFalse(result["follow_up"])
+        self.discover.assert_not_called()
+
+    def test_auto_rejects_untrusted_scope_and_execution_flags(self):
+        for args in (
+            {"candidate": "Joplin"},
+            {"target_version": "2.14"},
+            {"collect": True},
+            {"project": "owner/repo"},
+        ):
+            response = self.client.post(
+                "/api/v1/auto-research",
+                {"text": "长期恢复附件", **args},
+                content_type="application/json",
+            )
+            self.assertEqual(response.status_code, 400)
+        self.discover.assert_not_called()
+
     def test_covered_negative_or_unknown_never_triggers_blanket_discovery(self):
         plan = run_plan("--must", "bundled", "--prefer", "unknown private text", "--collect")
         self.assertEqual([i["action"] for i in plan["follow_up"]], ["stop", "review"])
