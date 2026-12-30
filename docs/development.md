@@ -1,4 +1,6 @@
-# ProjectWiki v0.15 开发说明
+# ProjectWiki v0.16 开发说明
+
+[Agent 复用流程](../48-Agent优先复用共享分析.md)说明分析和调研接口如何优先使用共享结果，以及如何通过 `GET /api/v1/analysis/<uuid>` 回查当前有效的结果。
 
 见[共享分析与算法对照](../47-共享分析与算法对照.md)。维护者通过共享结果页或 `share_analysis` 保存分析。插件通过 `wiki.analysis_artifacts.reusable` 读取有效建议，外部客户端可用 `GET /api/v1/software/<slug>/analysis` 按原始修订分页查看对照。
 

@@ -8,7 +8,7 @@ from rest_framework.exceptions import ValidationError
 
 from . import ai_rules, artifacts
 from .analysis import API_VERSION, Session, terms_snapshot
-from .artifact_graph import current_sources
+from .artifact_graph import active_direct, current_sources
 from .models import Artifact, Revision
 from .runtime import PROPAGATE
 from .workflow import Conflict, _digest
@@ -112,9 +112,11 @@ def share(user, revision, task, *, rules, phrase="", cached_model=False):
     )
 
 
-def _signature(task, payload):
+def signature(task, payload):
     if task == "classify":
         return _digest([sorted(payload["labels"]), payload["quote"]])
+    if task == "decompose":
+        return _digest(sorted((i["phrase"], i["required"]) for i in payload["items"]))
     return _digest(payload)
 
 
@@ -185,7 +187,7 @@ def compare(software, *, rows=None):
         active = [
             r for r in runs if r["state"] == "active" and r["scope"].get("schema") == API_VERSION
         ]
-        signatures = {_signature(task, r["payload"]) for r in active}
+        signatures = {signature(task, r["payload"]) for r in active}
         result.append(
             {
                 "input": runs[0]["inputs"][0],
@@ -222,6 +224,45 @@ def comparison_page(entity, before=None, *, size=20):
         "comparisons": compare(entity, rows=artifacts.public_results(entity, ids=ids)),
         "next_before": keys[size - 1] if len(keys) > size else None,
     }
+
+
+def lookup(task, *, text=None, phrases=None, terms=None, revision_ids=None):
+    """Read a batch of exact task inputs, validating graph state before returning suggestions."""
+    query = Artifact.objects.filter(kind=KINDS[task])
+    if task == "align" and phrases:
+        digest = _digest(terms)
+        query = query.filter(scope__phrase__in=phrases, scope__dictionary=digest)
+    elif task == "decompose" and text:
+        query = query.filter(inputs__text=text)
+    elif task == "classify" and revision_ids:
+        query = query.filter(inputs__pk__in=revision_ids)
+    else:
+        return {}
+    matches = defaultdict(list)
+    for item, source in active_direct(query):
+        scope = item.scope
+        if scope.get("schema") != API_VERSION or not isinstance(scope.get("display"), str):
+            continue
+        if task == "align":
+            key = scope.get("phrase")
+            if (
+                key not in phrases
+                or not ai_rules.intact_phrase(source.text, key)
+                or scope.get("context_dependencies") != {"analysis.terms": digest}
+            ):
+                continue
+            payload = {"phrase": key, "terms": terms}
+        else:
+            key = source.pk if task == "classify" else source.text
+            if "phrase" in scope or "dictionary" in scope or (task == "decompose" and key != text):
+                continue
+            payload = {"text": source.text}
+        try:
+            clean = ai_rules.validate(task, payload, item.payload)
+        except (TypeError, ValueError):
+            continue
+        matches[key].append({"id": str(item.pk), "payload": clean})
+    return matches
 
 
 def reusable(entity, task, *, producer=None, algorithm_version=None):

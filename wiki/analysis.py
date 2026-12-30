@@ -136,11 +136,15 @@ class Session:
             self.producers.append(producer)
         return result, producer
 
+    def prepare_alignment(self, items, terms):
+        """Optional batch lookup before matching individual phrases."""
+
     def requirements(self, text):
         pieces, _ = self.run("decompose", {"text": text})
         if ai_rules.has_uncovered_text(text, pieces["items"]):
             self.warnings.append("拆分未覆盖全部原文，请核对是否遗漏限制或需求。")
         terms = terms_snapshot()
+        self.prepare_alignment(pieces["items"], terms)
         labels = {t["key"]: t["label"] for t in terms}
         items = []
         for item in pieces["items"]:

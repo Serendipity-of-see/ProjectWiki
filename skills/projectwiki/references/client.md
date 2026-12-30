@@ -15,6 +15,8 @@ python -X utf8 -B -S $client --help
 
 ## 拆解公开需求
 
+从 v0.16 起，站点先查同文拆解和同词表短语对齐，只为缺口调用离线规则。producers 可含 `decompose/shared/UUID` 或 `align/conflict/UUID,UUID` 等来源，按编号访问同站 `GET /api/v1/analysis/UUID` 可核对当前有效的依据。遇到冲突请人工确认。
+
 从 v0.14 起，`analyze` 把 1 至 600 字的需求发送到指定站点的匿名规则接口。请求只带 `text`。请先移除私人约束、凭据及内部信息。站点本地规则运行在站点所在的机器上。客户端不会选择模型、访问第三方、发起采集或自动投稿。
 
 ```powershell
@@ -42,6 +44,8 @@ python -X utf8 -B -S $client --site $site research --candidate joplin --must bun
 ### 只读调研计划
 
 从 v0.13 起，客户端可以用 `--plan-only` 在本地精简响应，保留每个候选用法的 `follow_up`、被引用的公开修订、未识别条件和警告。结果仍可配合 `--since`，没有正文时用 `object --revision` 核对原文。旧站点缺少计划时，客户端提示人工核对。站点不可达时，命令返回错误，不能推断证据已充分。
+
+从 v0.16 起，计划中已引用的修订可附带 `analysis`。其中 `state` 为 `shared`（共享分类）、`offline`（离线规则）、`conflict`（算法分歧）或 `unresolved`（尚无结论）。`ids` 最多列出八个加工结果 UUID，可用 `results` 核对。`labels` 只允许实际使用、持续使用、放弃使用和遇到问题，空列表不表示无人使用。客户端丢弃格式异常的提示，保留原引用。提示不参与停查判断。普通 `research` 保留原始响应。
 
 - `stop` 只暂停当前候选、用法、版本和条件的补查。否定判断也可以有充分证据。
 - `review` 优先核对已有材料、矛盾或缺失条件。站内引用缺失、尚未识别的要求都需另外核实。

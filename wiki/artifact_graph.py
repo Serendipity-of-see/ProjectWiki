@@ -96,6 +96,26 @@ def context_matches(scope, cache):
     return True
 
 
+def active_direct(query):
+    """Batch across entities only for leaf results with a single original and no parents."""
+    contexts = {}
+    direct = query.filter(
+        collection="", parents__isnull=True, withdrawn_at=None, superseded_at=None, stale_at=None
+    ).prefetch_related(Prefetch("inputs", queryset=Revision.objects.select_related("entry")))
+    for item in direct.iterator(chunk_size=128):
+        sources = list(item.inputs.all())
+        if len(sources) != 1:
+            continue
+        source = sources[0]
+        if (
+            source.entry.entity_id == item.entity_id
+            and source.entry.kind == "source"
+            and _current(source)
+            and context_matches(item.scope, contexts)
+        ):
+            yield item, source
+
+
 class Graph:
     """History, visibility and active status are different questions."""
 

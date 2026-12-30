@@ -36,7 +36,11 @@ def _current(options):
         **{k: page[k] for k in ("target_version", "warnings", "unrecognized")},
         **{k: row[k] for k in ("slug", "path", "path_label", "follow_up")},
         "evidence": [
-            {k: r[k] for k in ("entry_id", "number", "title", "url", "version")}
+            {
+                k: r[k]
+                for k in ("entry_id", "number", "title", "url", "version", "analysis")
+                if k in r
+            }
             for r in page["evidence"]
         ],
         "searches": [],

@@ -294,6 +294,33 @@ def _direction(check, step, refs, target):
     return item
 
 
+def _plan_reference(ref):
+    """Keep optional classification hints separate from the direction decision."""
+    result = _fields(ref, "entry_id number title url version checked_at state")
+    hint = ref.get("analysis")
+    if not isinstance(hint, dict) or hint.keys() != {"state", "ids", "labels"}:
+        return result
+    state, ids, labels = hint["state"], hint["ids"], hint["labels"]
+    if (
+        isinstance(ids, list)
+        and len(ids) <= 8
+        and all(valid_uuid(key) and str(UUID(key)) == key for key in ids)
+        and len(set(ids)) == len(ids)
+        and isinstance(labels, list)
+        and len(labels) <= 4
+        and all(label in ("实际使用", "持续使用", "放弃使用", "遇到问题") for label in labels)
+        and len(set(labels)) == len(labels)
+        and (
+            (state == "shared" and ids)
+            or (state == "offline" and not ids)
+            or (state == "conflict" and len(ids) >= 2 and not labels)
+            or (state == "unresolved" and not ids and not labels)
+        )
+    ):
+        result["analysis"] = hint
+    return result
+
+
 def research_plan(data, requested_version):
     """Local projection only. Do not fetch suggested links, run commands or forward prose."""
     plan = _fields(
@@ -337,11 +364,7 @@ def research_plan(data, requested_version):
         for task in tasks:
             used.update(task["evidence"])
         plan["results"].append({**_fields(row, "slug path path_label"), "follow_up": tasks})
-    plan["evidence"] = [
-        _fields(ref, "entry_id number title url version checked_at state")
-        for k, ref in refs.items()
-        if k in used
-    ]
+    plan["evidence"] = [_plan_reference(ref) for k, ref in refs.items() if k in used]
     return plan
 
 

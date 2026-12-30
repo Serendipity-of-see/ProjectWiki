@@ -6,6 +6,14 @@
     <span class="meta">{{ ref.published_at|default:"日期未知" }} · {{ ref.domain }}{% if ref.signals %} · {{ ref.signals|join:" · " }}{% endif %}</span>
   </summary>
   <p>{{ ref.text }}{% if ref.truncated %}…{% endif %}</p>
+  {% if ref.analysis %}
+    <div class="meta">
+      {% if ref.analysis.state == "conflict" %}分类建议有分歧，请核对原文
+      {% elif ref.analysis.state == "unresolved" %}暂无法归类
+      {% else %}{% if ref.analysis.state == "shared" %}复用共享分类{% else %}本次离线归类{% endif %} · {{ ref.analysis.labels|join:" · "|default:"未识别明确经历" }}{% endif %}
+      {% for id in ref.analysis.ids %} · <a href="{% url 'artifact_results' row.slug %}#result-{{ id }}">查看分析 {{ forloop.counter }}</a>{% endfor %}
+    </div>
+  {% endif %}
   <div class="meta">版本 {{ ref.version|default:"未注明" }} · 站内核验 {{ ref.checked_at|slice:":10" }}</div>
   <a href="{% url 'record' ref.entry_id %}?revision={{ ref.number }}">词条修订 {{ ref.number }}</a>
   {% if ref.url %} · <a href="{{ ref.url }}" target="_blank" rel="noreferrer">原文 ↗</a>{% endif %}

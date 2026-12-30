@@ -23,6 +23,11 @@ urlpatterns = [
     path("", views.explore, name="explore"),
     path("research/", research_views.research, name="research"),
     path("api/v1/analyze", analysis_views.analyze_api, name="analyze_api"),
+    path(
+        "api/v1/analysis/<uuid:artifact_id>",
+        analysis_views.analysis_reference,
+        name="analysis_reference",
+    ),
     path("research/analyze/", analysis_views.analyze_form, name="analyze_form"),
     path("api/v1/research", research_views.research_api, name="research_api"),
     path("plugins/", profile_views.plugins, name="plugins"),

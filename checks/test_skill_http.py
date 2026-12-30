@@ -11,7 +11,9 @@ from django.test import LiveServerTestCase, override_settings
 from rest_framework.authtoken.models import Token
 
 from skills.projectwiki.scripts import projectwiki as skill
-from wiki.feedback_artifacts import publish_groups
+from wiki import ai_rules
+from wiki.analysis_artifacts import share
+from wiki.feedback_artifacts import current_feedback, publish_groups
 from wiki.models import Relation, Revision, Software, Submission
 from wiki.samples import populate
 from wiki.test_workflow import account
@@ -48,15 +50,21 @@ class SkillHttpTest(LiveServerTestCase):
         return out.getvalue()
 
     def test_research_reuses_only_a_signed_snapshot(self):
-        populate(account("editor", "edit_analysis"), account("reviewer", "review_source"))
+        editor = account("editor", "edit_analysis")
+        populate(editor, account("reviewer", "review_source"))
         self.token = Token.objects.create(user=account("agent")).key
         args = ("research", "Backup", "--candidate", "joplin-backup")
         before = self.invoke(*args)
+        feedback = current_feedback(Software.objects.get(pk="joplin-backup")).first()
+        result = share(editor, feedback, "classify", rules=ai_rules)
         with TemporaryDirectory() as folder:
             path = Path(folder) / "research.json"
             path.write_text(before, encoding="utf-8")
             after = json.loads(self.invoke(*args, "--since", path))
         self.assertTrue(after["evidence"])
+        reused = next(r for r in after["evidence"] if r["entry_id"] == str(feedback.entry_id))
+        self.assertEqual(reused["analysis"]["ids"], [str(result.pk)])
+        self.assertNotIn("text", reused)
         self.assertEqual(len(after["evidence"]), len(json.loads(before)["evidence"]))
         for ref in after["evidence"]:
             self.assertEqual(ref["state"], "unchanged")

@@ -24,7 +24,10 @@
           {% else %}<div class="muted">未匹配到唯一条件</div>{% endif %}
         </div>
       {% endfor %}
-      <div class="row"><button class="primary">用所选条件调研</button><span class="muted">{{ suggestions.producers|join:" · " }}</span></div>
+      <div class="row"><button class="primary">用所选条件调研</button>
+        {% if references %}<span>{% for id in references %}<a href="{% url 'analysis_reference' id %}">分析依据 {{ forloop.counter }}</a> {% endfor %}</span>
+        {% else %}<span class="muted">{{ suggestions.producers|join:" · " }}</span>{% endif %}
+      </div>
     </form>
   {% endif %}
 </div>

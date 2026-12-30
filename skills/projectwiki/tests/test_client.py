@@ -328,11 +328,50 @@ class ClientTest(unittest.TestCase):
         self.assertEqual(plan["unrecognized"], response["unrecognized"])
         self.assertEqual(plan["warnings"], response["warnings"])
         self.assertEqual(wiki.checkpoint(plan, self.site), "token")
+        snippet["analysis"] = {"state": "shared", "ids": [str(uuid4())], "labels": ["持续使用"]}
+        response["evidence"][1]["analysis"] = snippet["analysis"]
+        annotated = wiki.research_plan(response, "2.14")
+        self.assertEqual(annotated["results"], plan["results"])
+        self.assertEqual(
+            annotated["evidence"], [plan["evidence"][0] | {"analysis": snippet["analysis"]}]
+        )
         del row["follow_up"]
         fallback = wiki.research_plan(response, "2.14")
         with self.assertRaises(wiki.ClientError):
             wiki.research_plan(response, "2.15")
         self.assertEqual({t["action"] for t in fallback["results"][0]["follow_up"]}, {"review"})
+
+    def test_plan_only_keeps_validated_classification_hints(self):
+        ids = [str(uuid4()) for _ in range(2)]
+        shared = {"state": "shared", "ids": ids, "labels": ["持续使用"]}
+        for hint in (
+            shared,
+            dict(shared, labels=[]),
+            dict(shared, state="offline", ids=[]),
+            dict(shared, state="conflict", labels=[]),
+            dict(shared, state="unresolved", ids=[], labels=[]),
+        ):
+            self.assertEqual(wiki._plan_reference({"analysis": hint}), {"analysis": hint})
+        for invalid in (
+            [],
+            dict(shared, action="stop"),
+            dict(shared, state="stop"),
+            dict(shared, state="unresolved"),
+            dict(shared, state="offline"),
+            dict(shared, state="conflict"),
+            dict(shared, state="conflict", labels=[], ids=ids[:1]),
+            dict(shared, ids=[]),
+            dict(shared, ids=ids * 2),
+            dict(shared, ids=[{}]),
+            dict(shared, ids=[str(uuid4()) for _ in range(9)]),
+            dict(shared, labels=["持续使用"] * 2),
+            dict(shared, labels=[{}]),
+            dict(shared, labels=["stop"]),
+        ):
+            with self.subTest(hint=invalid):
+                self.assertEqual(
+                    wiki._plan_reference({"analysis": invalid, "number": 3}), {"number": 3}
+                )
 
     def test_plan_only_fallback_does_not_infer_stop_from_empty_results(self):
         empty = json.loads(self.invoke("research", "--plan-only"))

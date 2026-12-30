@@ -8,9 +8,10 @@ from rest_framework.decorators import api_view, permission_classes
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 
-from . import runtime
-from .analysis import Session
+from . import analysis_artifacts, artifacts, runtime
+from .agent_analysis import AgentSession
 from .inputs import StrictSerializer, Text
+from .models import Artifact
 
 
 class Question(StrictSerializer):
@@ -21,7 +22,28 @@ def _session(request):
     active = runtime.active(request)
     if not {"discovery", "analysis", "research"} <= active.keys():
         raise Http404
-    return Session(active["analysis"])
+    return AgentSession(active["analysis"])
+
+
+@never_cache
+@api_view(["GET"])
+@permission_classes([AllowAny])
+def analysis_reference(request, artifact_id):
+    if not {"analysis", "discovery"} <= runtime.active(request).keys():
+        raise Http404
+    item = (
+        Artifact.objects.filter(pk=artifact_id, kind__in=analysis_artifacts.KINDS.values())
+        .select_related("entity")
+        .first()
+    )
+    if not item:
+        raise Http404
+    rows = artifacts.public_results(item.entity, ids=[artifact_id])
+    for group in analysis_artifacts.compare(item.entity, rows=rows):
+        for row in group["rows"]:
+            if row["id"] == str(artifact_id) and row["state"] == "active":
+                return Response(row)
+    raise Http404
 
 
 @never_cache
@@ -55,6 +77,7 @@ def analyze_form(request):
             if not question.is_valid():
                 raise ValueError
             context["suggestions"] = session.requirements(question.validated_data["text"])
+            context["references"] = session.references
         except ValueError:
             context["error"] = "请填写 1 至 600 字的明确需求。"
     return render(request, "wiki/analyze.html", context)

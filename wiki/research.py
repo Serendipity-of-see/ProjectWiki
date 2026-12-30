@@ -150,22 +150,26 @@ def _candidate(request, item, product, grouped, known, compact):
         "counts",
     )
     sources = [_source(s, known, compact) for s in (*picked, *docs)]
-    return {
-        **{key: item[key] for key in fields},
-        "homepage": product.homepage,
-        "summary": product.summary,
-        "signals": signals,
-        "topics": research_extensions.topics(request, picked) if grouped and picked else [],
-        "threads": threads,
-        "documents": [s.entry_id for s in docs],
-        "gaps": _gaps(
-            item,
-            [s for s in product.sources if s.source_type in FEEDBACK],
-            len(sources) == len(product.sources),
-            signals,
-            threads,
-        ),
-    }, sources
+    return (
+        {
+            **{key: item[key] for key in fields},
+            "homepage": product.homepage,
+            "summary": product.summary,
+            "signals": signals,
+            "topics": research_extensions.topics(request, picked) if grouped and picked else [],
+            "threads": threads,
+            "documents": [s.entry_id for s in docs],
+            "gaps": _gaps(
+                item,
+                [s for s in product.sources if s.source_type in FEEDBACK],
+                len(sources) == len(product.sources),
+                signals,
+                threads,
+            ),
+        },
+        sources,
+        picked,
+    )
 
 
 def report(request, query, known, *, compact=False):
@@ -197,18 +201,24 @@ def report(request, query, known, *, compact=False):
         "grouping" in runtime.active(request) and preferences.current(request)["grouping"] != "off"
     )
     results, evidence = [], {}
+    feedback = []
     routes = follow_up.routes(request, by_slug.values())
     for item in page["results"]:
         product = by_slug.get(item["slug"])
         if product is None:
             continue
-        row, sources = _candidate(request, item, product, grouped, known, compact)
+        row, sources, picked = _candidate(request, item, product, grouped, known, compact)
+        feedback.extend(picked)
         research_extensions.assess(request, product, row, sources, target)
         row["follow_up"] = follow_up.plan(row, routes.get(product.slug))
         row["matched"] = pipeline.hints(product, query["q"])
         results.append(row)
         evidence.update((ref["entry_id"], ref) for ref in sources)
     warnings = page.get("warnings", []) + selection.warnings(request)
+    if rules := runtime.active(request).get("analysis"):
+        from .agent_analysis import annotate
+
+        warnings.extend(annotate(rules, feedback, evidence))
     for option in runtime.resolve(request)[1]:
         if option["key"] in {"coverage", "community", "external"} and option["state"] == "加载失败":
             warnings.append(f"{option['slot'].title}不可用，请核对原始资料。")

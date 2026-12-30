@@ -225,7 +225,9 @@ class ResearchTests(TestCase):
     def test_external_is_separate_and_switchable(self):
         page = self.api(q=NEED)
         self.assertTrue(any("livesync" in x["url"] for x in page["external"]))
-        self.client.post("/plugins/", {"action": "save", "enabled": ["discovery", "research"]})
+        self.client.post(
+            "/plugins/", {"action": "save", "enabled": ["discovery", "research", "analysis"]}
+        )
         with patch("wiki.external.discover") as discover:
             basic = self.api(q=NEED)
             discover.assert_not_called()
