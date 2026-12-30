@@ -98,11 +98,13 @@ _BUILTINS = {
     "community": "wiki.communities",
     "coverage": "wiki.coverage_policy",
     "analysis": "wiki.ai_rules",
+    "indexes": "wiki.search_indexes",
     "external": "wiki.external",
     "workspace": "wiki.workspace",
 }
 # Anonymous requests only invoke the offline provider. Model calls are operator-only.
 PROJECTWIKI_SEMANTIC_PLUGINS = {"similar": "wiki.similar_needs"}
+PROJECTWIKI_INDEX_PLUGINS = {"fulltext": "wiki.fulltext_index", "vector": "wiki.vector_index"}
 # Narrow, reviewed equivalences. Search aliases alone do not authorize substitution.
 PROJECTWIKI_EQUIVALENT_PHRASES = {
     "monthly": ("按月保留", "每月留一份", "每月保留一份", "每个月保存一份备份"),
@@ -207,6 +209,7 @@ PROJECTWIKI_PROFILES = {
             "community",
             "coverage",
             "analysis",
+            "indexes",
             "external",
             "workspace",
         ],
@@ -222,6 +225,7 @@ PROJECTWIKI_PROFILES = {
             "community",
             "coverage",
             "analysis",
+            "indexes",
             "external",
             "workspace",
         ],

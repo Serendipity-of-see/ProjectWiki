@@ -1,6 +1,8 @@
 """Read public suggestions before computing gaps. Never promote them to evidence."""
 
-from . import ai_rules, analysis_artifacts, semantic_reuse
+from uuid import UUID
+
+from . import ai_rules, analysis_artifacts, children, runtime, semantic_reuse
 from .analysis import Session
 
 
@@ -17,11 +19,36 @@ def _resolve(task, rows):
     return "shared", [first["id"]], first["payload"]
 
 
+def _verified_hits(result, missing, terms):
+    """No index, including a replacement host, can supply text or approve a hit."""
+    if type(result) is not dict or not result.keys() <= set(missing):
+        raise ValueError("Unknown index query")
+    ids = set()
+    for group in result.values():
+        if (
+            type(group) is not list
+            or len(group) > 64
+            or any(type(i) is not str or str(UUID(i)) != i for i in group)
+            or len(set(group)) != len(group)
+        ):
+            raise ValueError("Invalid index candidates")
+        ids.update(group)
+    if not ids:
+        return {}
+    checked = analysis_artifacts.lookup("align", terms=terms, artifact_ids=ids)
+    by_id = {r["id"]: phrase for phrase, rows in checked.items() for r in rows}
+    return {
+        phrase: list(dict.fromkeys(by_id[i] for i in group if i in by_id))
+        for phrase, group in result.items()
+    }
+
+
 class AgentSession(Session):
     """A public request may reuse shared outputs but never private caches or models."""
 
-    def __init__(self, rules, *, rankers=None):
+    def __init__(self, rules, *, rankers=None, request=None):
         super().__init__(rules)
+        self.request = request
         self.rankers = rankers
         self.similar = []
         self.related = {}
@@ -32,8 +59,25 @@ class AgentSession(Session):
         self.alignments = analysis_artifacts.lookup(
             "align", phrases=[i["phrase"] for i in items], terms=terms, text=self.text
         )
+        missing = [i["phrase"] for i in items if not self.alignments.get(i["phrase"])]
+        indexed = {}
+        if missing and self.rankers and self.request and "indexes" in runtime.active(self.request):
+            indexed = (
+                runtime.call(
+                    self.request,
+                    "indexes",
+                    "retrieve",
+                    plugins=children.active("indexes", self.request),
+                    phrases=tuple(missing),
+                    validate=lambda value: _verified_hits(value, missing, terms),
+                    warnings=self.warnings,
+                )
+                or {}
+            )
+            if "indexes" not in runtime.active(self.request):
+                self.warnings.append("索引结果无效，已恢复近期检索。")
         self.related, self.similar = semantic_reuse.suggest(
-            self.rankers, self.text, items, terms, self.alignments, self.warnings
+            self.rankers, self.text, items, terms, self.alignments, self.warnings, indexed=indexed
         )
 
     def run(self, task, payload):

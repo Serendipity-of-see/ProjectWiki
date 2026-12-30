@@ -90,13 +90,18 @@ def _reason(target, previous, required):
     return ""
 
 
-def suggest(plugins, text, items, terms, exact, warnings):
+def suggest(plugins, text, items, terms, exact, warnings, *, indexed=None):
     missing = [item for item in items if not exact.get(item["phrase"])]
     if not plugins or not missing:
         return {}, []
     vocabulary, signatures = _vocabulary(terms)
-    recent = analysis_artifacts.lookup("align", terms=terms, recent=128)
-    if not recent:
+    indexed = indexed or {}
+    recent = (
+        analysis_artifacts.lookup("align", terms=terms, recent=128)
+        if any(not indexed.get(i["phrase"]) for i in missing)
+        else {}
+    )
+    if not recent and not any(indexed.values()):
         return {}, []
     # A detached clause can constrain a later one. Do not infer scope across it.
     uncertain = (
@@ -109,10 +114,11 @@ def suggest(plugins, text, items, terms, exact, warnings):
     variants = {p for p, s in signatures.items() if s in wanted}
     # Known equivalent forms can predate the recent free-text window.
     known = analysis_artifacts.lookup("align", terms=terms, phrases=sorted(variants))
-    pool = dict.fromkeys([*known, *recent])
-    rankings = {
-        i["phrase"]: _rank(plugins, i["phrase"], pool, vocabulary, warnings) for i in missing
-    }
+    rankings = {}
+    for item in missing:
+        phrase = item["phrase"]
+        pool = dict.fromkeys([*known, *(indexed.get(phrase) or recent)])
+        rankings[phrase] = _rank(plugins, phrase, pool, vocabulary, warnings)
     selected = {old for ranked in rankings.values() for old in ranked}
     if not selected:
         return {}, []

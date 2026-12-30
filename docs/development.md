@@ -1,4 +1,6 @@
-# ProjectWiki v0.17 开发说明
+# ProjectWiki v0.18 开发说明
+
+升级后运行 `uv run python manage.py migrate` 和 `uv run python manage.py sync_indexes`。见[全文与本地向量索引](../50-全文与本地向量索引.md)了解增量维护、替换接口及可复现的合成基准。
 
 [相似需求检索与复用](../49-相似需求检索与复用.md)说明如何替换分析子插件、维护等价表达，以及使用 `include_similar` 核对每次复用。
 

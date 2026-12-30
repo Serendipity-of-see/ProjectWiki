@@ -16,6 +16,7 @@ from .artifact_graph import (
     public_results,
     usable,
 )
+from .index_updates import schedule
 from .models import Artifact, Entity
 from .workflow import Conflict, _digest, _write
 
@@ -42,7 +43,9 @@ def _invalidate(query, now):
     """Visit only live reverse edges. Earlier stale nodes already stopped their descendants."""
     live = Artifact.objects.filter(stale_at=None, superseded_at=None, withdrawn_at=None)
     pending = query.filter(stale_at=None, superseded_at=None, withdrawn_at=None)
-    while ids := set(pending.values_list("pk", flat=True)):
+    while pending_rows := set(pending.values_list("pk", "kind")):
+        ids = {pk for pk, _ in pending_rows}
+        schedule(pending_rows)
         live.filter(pk__in=ids).update(stale_at=now)
         pending = live.filter(parents__pk__in=ids)
 
@@ -184,6 +187,7 @@ def publish(
         )
         result.inputs.add(*inputs)
         result.parents.add(*parents)
+        schedule([(row.pk, kind) for row in (result, previous) if row])
         return result
 
 
@@ -197,5 +201,6 @@ def withdraw(user, artifact_id):
             raise Conflict()
         item.withdrawn_at, item.withdrawn_by = timezone.now(), user
         item.save(update_fields=["withdrawn_at", "withdrawn_by"])
+        schedule([(item.pk, item.kind)])
         _invalidate(item.dependents.all(), item.withdrawn_at)
         return item

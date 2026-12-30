@@ -24,7 +24,9 @@ def _session(request):
     active = runtime.active(request)
     if not {"discovery", "analysis", "research"} <= active.keys():
         raise Http404
-    return AgentSession(active["analysis"], rankers=children.active("analysis", request))
+    return AgentSession(
+        active["analysis"], rankers=children.active("analysis", request), request=request
+    )
 
 
 @never_cache

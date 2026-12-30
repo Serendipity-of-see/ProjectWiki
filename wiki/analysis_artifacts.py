@@ -9,7 +9,7 @@ from rest_framework.exceptions import ValidationError
 from . import ai_rules, artifacts
 from .analysis import API_VERSION, Session, terms_snapshot
 from .artifact_graph import active_direct, current_sources
-from .models import Artifact, Revision
+from .models import Artifact, Revision, artifact_phrase
 from .runtime import PROPAGATE
 from .workflow import Conflict, _digest
 
@@ -226,10 +226,15 @@ def comparison_page(entity, before=None, *, size=20):
     }
 
 
-def lookup(task, *, text=None, phrases=None, terms=None, revision_ids=None, recent=None):
+def lookup(
+    task, *, text=None, phrases=None, terms=None, revision_ids=None, recent=None, artifact_ids=None
+):
     """Read a batch of exact task inputs, validating graph state before returning suggestions."""
     query = Artifact.objects.filter(kind=KINDS[task])
-    if task == "align" and recent:
+    if task == "align" and artifact_ids is not None:
+        digest = _digest(terms)
+        query = query.filter(pk__in=artifact_ids, scope__dictionary=digest)
+    elif task == "align" and recent:
         digest = _digest(terms)
         query = query.filter(
             scope__dictionary=digest,
@@ -240,7 +245,9 @@ def lookup(task, *, text=None, phrases=None, terms=None, revision_ids=None, rece
         ).order_by("-created_at", "pk")
     elif task == "align" and phrases:
         digest = _digest(terms)
-        query = query.filter(scope__phrase__in=phrases, scope__dictionary=digest)
+        query = query.alias(index_phrase=artifact_phrase()).filter(
+            index_phrase__in=phrases, scope__dictionary=digest
+        )
     elif task == "decompose" and text:
         query = query.filter(inputs__text=text)
     elif task == "classify" and revision_ids:
@@ -255,7 +262,7 @@ def lookup(task, *, text=None, phrases=None, terms=None, revision_ids=None, rece
         if task == "align":
             key = scope.get("phrase")
             if (
-                (not recent and key not in phrases)
+                (not recent and artifact_ids is None and key not in phrases)
                 or not ai_rules.intact_phrase(source.text, key)
                 or scope.get("context_dependencies") != {"analysis.terms": digest}
             ):

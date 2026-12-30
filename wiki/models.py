@@ -172,6 +172,15 @@ class Review(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
 
 
+def artifact_phrase():
+    # SQLite uses an expression index only when the same literal JSON path is used.
+    return models.Func(
+        "scope",
+        template="json_extract(%(expressions)s, '$.phrase')",
+        output_field=models.TextField(),
+    )
+
+
 class Artifact(models.Model):
     """One content version. Only lifecycle timestamps and withdrawal actor can change."""
 
@@ -209,7 +218,11 @@ class Artifact(models.Model):
             ),
             models.CheckConstraint(condition=Q(number__gt=0), name="positive_artifact_number"),
         ]
-        indexes = [models.Index(fields=["entity", "collection"], name="artifact_collection")]
+        indexes = [
+            models.Index(fields=["entity", "collection"], name="artifact_collection"),
+            models.Index("kind", artifact_phrase(), name="artifact_phrase"),
+            models.Index(fields=["kind", "-created_at", "id"], name="artifact_recent"),
+        ]
 
 
 from .relation_versions import RelationVersion  # noqa: E402,F401
