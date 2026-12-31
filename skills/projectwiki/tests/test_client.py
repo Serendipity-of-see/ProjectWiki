@@ -194,6 +194,69 @@ class ClientTest(unittest.TestCase):
         self.invoke("auto", "错时同步", "--previous", path)
         self.assertIsNone(self.calls[-1][2])
 
+    def change_record(self):
+        data = self.editable_record(excluded=["old"])
+        ref = dict(entry_id=str(uuid4()), number=2)
+        data["report"]["evidence"] = [ref]
+        row = data["report"]["results"][0]
+        row["path"] = "default"
+        row["checks"][0]["verdict"] = "unknown"
+        data["changes"] = dict(
+            version=2,
+            comparable=True,
+            incomplete=False,
+            missing=1,
+            evidence=[dict(ref, previous=1)],
+            decisions=[
+                dict(
+                    slug="backup",
+                    path="default",
+                    key="monthly",
+                    before=dict(verdict="yes", action="stop"),
+                    after=dict(verdict="unknown", action="review"),
+                )
+            ],
+            reconsider=[
+                dict(slug="old", key="monthly", reason="support", entry_id=str(uuid4()), number=1)
+            ],
+        )
+        return data
+
+    def test_change_summary_does_not_modify_or_propagate_decisions(self):
+        data = self.server.mode = self.change_record()
+        self.assertIn(
+            data["changes"]["reconsider"][0]["entry_id"], self.invoke("resume-task", uuid4())
+        )
+        path = Path(self.enterContext(tempfile.TemporaryDirectory())) / "resume.json"
+        path.write_text(json.dumps(data), encoding="utf-8")
+        self.server.mode = self.editable_record(extra=True, excluded=["old"])
+        self.invoke("auto", "错时同步", "--previous", path)
+        self.assertEqual(
+            set(json.loads(self.calls[-1][3])), {"previous", "candidate", "target_version", "text"}
+        )
+        data["report"] = None
+        data["round"].update(candidate="", target_version="", excluded=["old", "backup"])
+        data["changes"].update(decisions=[], evidence=[])
+        self.server.mode = data
+        self.invoke("resume-task", uuid4())
+
+    def test_change_summary_rejects_unverified_references_and_actions(self):
+        for corrupt in (
+            lambda c: c.update(version=True),
+            lambda c: c.update(missing=-1),
+            lambda c: c.update(incomplete=0),
+            lambda c: c["evidence"][0].update(number=1),
+            lambda c: c["decisions"][0]["after"].update(action="stop"),
+            lambda c: c["decisions"][0].update(path="other"),
+            lambda c: c["reconsider"][0].update(slug="backup"),
+            lambda c: c["reconsider"][0].update(key="other"),
+            lambda c: c["reconsider"][0].update(query="unsafe"),
+            lambda c: c.update(comparable=False),
+        ):
+            data = self.server.mode = self.change_record()
+            corrupt(data["changes"])
+            self.invoke("resume-task", uuid4(), expected=1)
+
     def test_private_tasks_reject_bad_inputs_before_prompt(self):
         path = Path(self.enterContext(tempfile.TemporaryDirectory())) / "prior.json"
         args = ("save-task", path, "--title", "备份")

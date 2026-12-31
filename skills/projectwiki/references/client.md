@@ -15,6 +15,12 @@ python -X utf8 -B -S $client --site $site save-task next.json --title "备份选
 
 最后一行仅适用于打开时为第 1 版的任务。若有冲突，请重新打开并比较，或省略两个更新参数另存。恢复不会自动改写任务。删除请使用网页。完整报告包含短期续查凭据，请私下保管。
 
+从 v0.24 起，`resume-task` 的输出可附带 `changes`。用 `version` 确认保存基准，`comparable=false` 表示缺少可比记录，`incomplete=true` 表示覆盖有限。旧站点没有摘要时也可继续调研，不能据此判定没有变化。
+
+- `evidence` 通过 entry_id 和 number 定位本次报告的证据。previous 为 0 代表新纳入，否则为上一修订号。missing 只统计本轮缺少的证据，无法据此推断已经撤回。
+- `decisions` 按软件、用法和条件比较 before 与 after，区分功能判断 verdict 和调研动作 action。执行时仍须核对当前报告。
+- `reconsider` 仅提示已排除候选的复核线索。即使 report 为空，也可以按 entry_id 和 number 查阅相应资料。恢复文件可以直接用于 `--previous` 或 `save-task`，摘要不会随请求转发。
+
 ## 自动调研
 
 从 v0.21 起，可把上轮完整的 auto 输出保存为本地 UTF-8 JSON 文件，下一轮只输入新增需求。标记仅供同站续查，请勿公开。PowerShell 示例分两次保存，避免覆盖尚未读取的文件。

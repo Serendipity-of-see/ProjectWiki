@@ -14,6 +14,7 @@ from . import (
     research_rounds,
     runtime,
     semantic_reuse,
+    task_changes,
 )
 from .agent_analysis import AgentSession
 from .analysis import terms_snapshot
@@ -124,6 +125,11 @@ def run(
     rules = require_plugins(request)
     state = saved_state if saved_state is not None else research_rounds.resume(request, previous)
     candidate, target_version = _scope(state, candidate, target_version)
+    excluded_versions = dict(state.get("excluded_versions", {}))
+    if candidate in exclude and target_version:
+        excluded_versions[candidate] = target_version
+    for slug in restore:
+        excluded_versions.pop(slug, None)
     prior, excluded, candidate, target_version = _edit(
         state, remove, exclude, restore, candidate, target_version
     )
@@ -171,6 +177,8 @@ def run(
     if continuable:
         result["round"] = progress
     pipeline = research.pipeline_for(request)
+    # report() narrows claims on the request pipeline to the active candidate's version.
+    unfiltered = pipeline.data
     if candidate and not any(p.slug == candidate for p in pipeline.data.products):
         raise ValidationError("未找到准确的软件标识。")
     if not conditions:
@@ -193,7 +201,16 @@ def run(
     known = state.get("known", {})
 
     def persist():
+        baseline = task_changes.capture(
+            result["report"], unfiltered, excluded, items, excluded_versions
+        )
+        if saved_state is not None:
+            result["changes"] = task_changes.compare(
+                state.get("baseline"), baseline, state["saved_version"]
+            )
         snapshot = dict(
+            baseline=baseline,
+            excluded_versions=excluded_versions,
             items=items,
             candidates=list(
                 dict.fromkeys(

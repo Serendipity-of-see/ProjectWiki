@@ -456,6 +456,8 @@ def _auto_response(
     replacing=False,
 ):
     fields = {"mode", "analysis", "history", "report", "warnings"}
+    if text is None and "round" in data and "changes" in data:
+        fields.add("changes")
     if "round" in data or continuing:
         state = _round(data, site)
         fields.add("round")
@@ -520,7 +522,90 @@ def _auto_response(
                 raise ClientError("调研报告与指定候选不符。")
             row["follow_up"] = checked["follow_up"]
         report["warnings"] = plan["warnings"]
+    if "changes" in data:
+        _check_changes(data, excluded)
     return data
+
+
+def _decision(value):
+    return (
+        isinstance(value, dict)
+        and value.keys() == {"verdict", "action"}
+        and value["verdict"] in ("yes", "no", "unknown")
+        and value["action"] in ("stop", "search", "review", "unknown")
+    )
+
+
+def _check_changes(data, excluded):
+    """Compare against the sanitized plan. Summary hints never authorize an action."""
+    summary = data["changes"]
+    lists = ("evidence", "decisions", "reconsider")
+    if (
+        not isinstance(summary, dict)
+        or summary.keys() != {"version", "comparable", "incomplete", "missing", *lists}
+        or not positive(summary["version"])
+        or type(summary["missing"]) is not int
+        or summary["missing"] < 0
+        or type(summary["comparable"]) is not bool
+        or type(summary["incomplete"]) is not bool
+        or not all(isinstance(summary[k], list) for k in lists)
+        or (not summary["comparable"] and (summary["missing"] or any(summary[k] for k in lists)))
+    ):
+        raise ClientError("任务变化摘要格式无效。")
+    report = data["report"] or {}
+    evidence = {
+        ref["entry_id"]: ref["number"]
+        for ref in report.get("evidence", [])
+        if isinstance(ref, dict) and valid_uuid(ref.get("entry_id")) and positive(ref.get("number"))
+    }
+    for row in report.get("results", []):
+        for step in row["follow_up"]:
+            for ref in step.get("review_sources", []):
+                evidence.setdefault(ref["entry_id"], ref["number"])
+    for ref in summary["evidence"]:
+        if (
+            not isinstance(ref, dict)
+            or ref.keys() != {"entry_id", "number", "previous"}
+            or not valid_uuid(ref["entry_id"])
+            or not positive(ref["number"])
+            or evidence.get(ref["entry_id"]) != ref["number"]
+            or type(ref["previous"]) is not int
+            or ref["previous"] < 0
+            or ref["previous"] == ref["number"]
+        ):
+            raise ClientError("变化证据与当前报告不符。")
+    directions = {
+        (row["slug"], row["path"], step["key"]): step
+        for row in report.get("results", [])
+        if valid_text(row.get("path"))
+        for step in row["follow_up"]
+    }
+    for change in summary["decisions"]:
+        if (
+            not isinstance(change, dict)
+            or change.keys() != {"slug", "path", "key", "before", "after"}
+            or not _decision(change["before"])
+            or not _decision(change["after"])
+            or not all(valid_text(change[k]) for k in ("slug", "path", "key"))
+            or not (step := directions.get((change["slug"], change["path"], change["key"])))
+            or change["after"]["verdict"] != step.get("verdict")
+            or change["after"]["action"] not in ("unknown", step["action"])
+        ):
+            raise ClientError("变化结论与当前调研计划不符。")
+    keys = {item["key"] for item in data["analysis"]["items"]}
+    for hint in summary["reconsider"]:
+        if (
+            not isinstance(hint, dict)
+            or hint.keys() != {"slug", "key", "reason", "entry_id", "number"}
+            or not _slug(hint["slug"])
+            or hint["slug"] not in excluded
+            or not valid_text(hint["key"])
+            or hint["key"] not in keys
+            or hint["reason"] not in ("support", "changed", "feedback")
+            or not valid_uuid(hint["entry_id"])
+            or not positive(hint["number"])
+        ):
+            raise ClientError("候选复核提示与排除列表或需求不符。")
 
 
 def _fields(row, names):

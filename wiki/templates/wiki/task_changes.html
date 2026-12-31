@@ -1,0 +1,78 @@
+<section class="panel report" aria-labelledby="task-changes">
+  <div class="row">
+    <h2 id="task-changes">本次调研变化</h2>
+    <span class="muted">对照上次保存的第 {{ changes.version }} 版</span>
+  </div>
+  {% if not changes.comparable %}
+    <p class="notice">缺少可比较的上次记录。核对并保存本轮后，下次可查看变化。</p>
+  {% elif changes.incomplete %}
+    <p class="notice">仅显示可比较的部分，请同时核对当前报告。</p>
+  {% elif not changes.decisions and not changes.evidence and not changes.missing and not changes.reconsider %}
+    <p>在本轮可比较的范围内，未发现证据或判断变化。</p>
+  {% endif %}
+  {% if changes.decisions %}
+    <div class="follow-up">
+      <h3>判断或后续建议变化 · {{ changes.decisions|length }} 项</h3>
+      <ul>
+        {% for change in changes.decisions %}
+          {% for row in report.results %}{% if row.slug == change.slug and row.path == change.path %}
+            <li>
+              <div>
+                <a href="#candidate-{{ forloop.counter }}">{{ row.name }} · {{ row.path_label }}</a>
+                {% for key, label in labels %}{% if key == change.key %}<strong>{{ label }}</strong>{% endif %}{% endfor %}
+              </div>
+              <div>
+                {% include "wiki/task_decision.html" with decision=change.before only %} → {% include "wiki/task_decision.html" with decision=change.after only %}
+                {% for check in row.checks %}{% if check.key == change.key %}
+                  <div class="terms">{{ check.reason }}</div>
+                  {% for ref in check.citations %}
+                    <div class="terms"><a href="{% url 'record' ref.entry_id %}?revision={{ ref.number }}">{{ ref.title|default:"查看依据" }} · 第 {{ ref.number }} 版</a></div>
+                  {% endfor %}
+                {% endif %}{% endfor %}
+                {% for step in row.follow_up %}{% if step.key == change.key %}
+                  <div class="terms">{{ step.reason }}</div>
+                  {% for ref in step.review_sources %}
+                    <div class="terms"><a href="{% url 'record' ref.entry_id %}?revision={{ ref.number }}">待核对 · {{ ref.title }} · 第 {{ ref.number }} 版</a></div>
+                  {% endfor %}
+                {% endif %}{% endfor %}
+              </div>
+            </li>
+          {% endif %}{% endfor %}
+        {% endfor %}
+      </ul>
+    </div>
+  {% endif %}
+  {% if changes.reconsider %}
+    <div class="follow-up">
+      <h3>值得复核的已排除候选</h3>
+      <ul>
+        {% for hint in changes.reconsider %}
+          <li>
+            <div><strong>{{ hint.slug }}</strong>{% for key, label in labels %}{% if key == hint.key %} · {{ label }}{% endif %}{% endfor %}</div>
+            <div>
+              {% if hint.reason == "support" %}出现支持该条件的判断{% elif hint.reason == "feedback" %}出现相关反馈{% else %}相关资料有变化{% endif %}
+              · <a href="{% url 'record' hint.entry_id %}?revision={{ hint.number }}">核对记录第 {{ hint.number }} 版</a>
+            </div>
+          </li>
+        {% endfor %}
+      </ul>
+      <p class="terms">以上候选仍处于排除状态。{% if state.token and state.excluded %}如需重新比较，请在<a href="#restore-label">恢复已排除的候选</a>中勾选并应用调整。{% endif %}</p>
+    </div>
+  {% endif %}
+  {% if changes.evidence %}
+    <details{% if changes.evidence|length <= 5 %} open{% endif %}>
+      <summary>本轮报告新增或修订的证据 · {{ changes.evidence|length }} 条</summary>
+      <ul>
+        {% for change in changes.evidence %}
+          <li>
+            {% if change.previous %}修订 · 第 {{ change.previous }} 版 → 第 {{ change.number }} 版{% else %}新增 · 第 {{ change.number }} 版{% endif %}
+            {% for ref in refs|default:report.evidence %}{% if ref.entry_id == change.entry_id %}
+              <a href="{% url 'record' change.entry_id %}?revision={{ change.number }}">{{ ref.title|default:"查看记录" }}</a>
+            {% endif %}{% endfor %}
+          </li>
+        {% endfor %}
+      </ul>
+    </details>
+  {% endif %}
+  {% if changes.missing %}<p class="muted">上次报告中有 {{ changes.missing }} 条证据未列入本轮报告，原因可能包括候选范围或排序变化。</p>{% endif %}
+</section>

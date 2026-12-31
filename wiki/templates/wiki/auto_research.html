@@ -18,6 +18,10 @@
     <p>本轮未应用调整。请返回上一页核对条件和候选，或开始新调研。</p>
     {% if text %}<p class="gap">{{ text }}</p>{% endif %}
   {% else %}
+    {% if auto.changes %}
+      {% include "wiki/task_changes.html" with changes=auto.changes report=auto.report labels=removable state=auto.round refs=task_refs only %}
+      {% include "wiki/task_history.html" %}
+    {% endif %}
     {% if auto.round.token %}
       {% if user.is_authenticated %}
         <section class="panel">
@@ -122,7 +126,7 @@
     {% for warning in auto.warnings %}<p class="notice">{{ warning }}</p>{% endfor %}
     {% for warning in auto.report.warnings %}<p class="notice">{{ warning }}</p>{% endfor %}
     {% for row in auto.report.results %}
-      <article class="panel report">
+      <article class="panel report" id="candidate-{{ forloop.counter }}">
         <div class="row"><h2><a href="{% url 'detail' row.slug %}">{{ row.name }}</a></h2><span>{{ row.slug }} · {{ row.path_label }} {{ target_version }}</span></div>
         <p>{{ row.reason }}</p>
         {% for step in row.follow_up %}

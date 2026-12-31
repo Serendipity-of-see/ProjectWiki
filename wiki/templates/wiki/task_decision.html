@@ -1,0 +1,1 @@
+{% if decision.verdict == "yes" %}满足{% elif decision.verdict == "no" %}不满足{% else %}待确认{% endif %}（{% if decision.action == "stop" %}复用证据{% elif decision.action == "review" %}先核对{% elif decision.action == "search" %}待补查{% else %}暂无建议{% endif %}）

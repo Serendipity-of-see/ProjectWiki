@@ -40,6 +40,7 @@ class SkillHttpTest(LiveServerTestCase):
             self.assertEqual(json.loads(self.invoke("tasks", authenticated=True))["tasks"], [task])
             cache.clear()
             restored = self.invoke("resume-task", task["id"], authenticated=True)
+            self.assertTrue(json.loads(restored)["changes"]["comparable"])
             self.assertGreater(json.loads(restored)["round"]["reused"], 0)
             path.write_text(restored, encoding="utf8")
             result = json.loads(self.invoke("auto", "最好长期恢复附件", "--previous", path))

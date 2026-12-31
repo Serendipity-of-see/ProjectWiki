@@ -10,6 +10,8 @@ from .discovery.types import Finding
 SCHEMA = 1
 MAX_BYTES = 2 * 1024 * 1024
 FIELDS = (
+    "baseline",
+    "excluded_versions",
     "items",
     "candidate",
     "target_version",
@@ -53,6 +55,10 @@ def freeze(state):
         encoded = _encode(key, value, provider)
         if encoded is not None:
             data["cells"].append([list(key), digest, encoded, provider])
+    return bounded(data)
+
+
+def bounded(data):
     if len(json.dumps(data, ensure_ascii=False).encode()) > MAX_BYTES:
         data["cells"] = []
         if len(json.dumps(data, ensure_ascii=False).encode()) > MAX_BYTES:

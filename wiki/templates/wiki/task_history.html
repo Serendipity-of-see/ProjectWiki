@@ -1,0 +1,18 @@
+{% if editing.journal %}
+<details class="panel report">
+  <summary>保存时的判断、条件与淘汰记录（最近 {{ editing.journal|length }} 次）</summary>
+  {% for event in editing.journal %}
+    <p><strong>第 {{ event.version }} 版</strong> · {{ event.saved }}
+    {% if event.conditions_added %}<br>加入条件　{{ event.conditions_added|join:"、" }}{% endif %}
+    {% if event.conditions_removed %}<br>移除条件　{{ event.conditions_removed|join:"、" }}{% endif %}
+    {% if event.excluded_added %}<br>加入排除清单　{{ event.excluded_added|join:"、" }}{% endif %}
+    {% if event.excluded_removed %}<br>移出排除清单　{{ event.excluded_removed|join:"、" }}{% endif %}
+    {% for change in event.decisions %}
+      <br>{{ change.slug }} · {{ change.path }} · {{ change.key }}　
+      {% include "wiki/task_decision.html" with decision=change.before only %} → {% include "wiki/task_decision.html" with decision=change.after only %}
+    {% endfor %}
+    {% if event.partial %}<br>每类仅列前 16 项。{% endif %}
+    </p>
+  {% endfor %}
+</details>
+{% endif %}

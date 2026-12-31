@@ -4,7 +4,7 @@ from django.conf import settings
 from django.http import Http404
 from rest_framework.exceptions import PermissionDenied, ValidationError
 
-from . import auto_research, research_rounds, task_snapshot
+from . import auto_research, research_rounds, task_changes, task_snapshot
 from .inputs import Identifier, PositiveInteger, Text
 from .models import ResearchTask
 from .workflow import Conflict, _write
@@ -58,7 +58,8 @@ def save(request, *, previous, title, id=None, version=None):
             task = _current(request, id, version)
             task.version += 1
         task.title = title
-        task.snapshot = snapshot
+        snapshot["journal"] = task_changes.journal(task.snapshot, snapshot, task.version)
+        task.snapshot = task_snapshot.bounded(snapshot)
         task.save()
     return _meta(task)
 
@@ -68,10 +69,15 @@ def resume(request, task_id, *, with_meta=False):
     if not task:
         raise Http404
     state = task_snapshot.thaw(task.snapshot)
+    state["saved_version"] = task.version
     result = auto_research.run(request, saved_state=state)
+    if "changes" not in result:
+        result["changes"] = task_changes.compare(None, None, task.version)
     if task.snapshot.get("build") != settings.PROJECTWIKI_VERSION:
         result["warnings"].append("站点版本已变更，已按当前规则重新评估。")
-    return (result, _meta(task)) if with_meta else result
+    if with_meta:
+        return result, dict(_meta(task), journal=task.snapshot.get("journal", []))
+    return result
 
 
 def delete(request, task_id, version):

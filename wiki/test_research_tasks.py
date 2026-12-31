@@ -101,6 +101,18 @@ class ResearchTaskTests(TestCase):
         )
         self.assertEqual(expired.status_code, 400)
         restored = self.resume(task)
+        self.assertEqual(
+            restored["changes"],
+            dict(
+                version=1,
+                comparable=True,
+                evidence=[],
+                missing=0,
+                decisions=[],
+                reconsider=[],
+                incomplete=False,
+            ),
+        )
         state = restored["round"]
         self.assertNotEqual(state["token"], initial["round"]["token"])
         self.assertEqual((state["reused"], state["evaluated"]), (1, 0))
@@ -129,6 +141,14 @@ class ResearchTaskTests(TestCase):
         workflow.review(self.reviewer, proposal["revision_id"], "accept")
         cache.clear()
         changed = self.resume(task)
+        delta = changed["changes"]
+        self.assertEqual(len(delta["evidence"]), 1)
+        self.assertEqual(delta["evidence"][0]["previous"], 0)
+        (decision,) = delta["decisions"]
+        self.assertEqual(decision["key"], "bundled")
+        self.assertEqual(decision["before"]["action"], "stop")
+        self.assertEqual(decision["after"]["action"], "review")
+        self.assertEqual(self.resume(task)["changes"], delta)
         self.assertEqual(changed["round"]["reused"], 1)
         self.assertEqual(changed["report"]["results"][0]["follow_up"][0]["action"], "review")
         self.assertTrue(any(r["state"] == "new" for r in changed["report"]["evidence"]))
@@ -137,9 +157,85 @@ class ResearchTaskTests(TestCase):
         self.assertTrue(original_url)
         workflow.review(self.reviewer, entry.current_id, "withdraw", reason="撤回")
         current = self.resume(task)
+        self.assertGreater(current["changes"]["missing"], 0)
         self.assertNotIn(original, str(current))
         self.assertNotIn(original_url, str(current))
         self.assertNotEqual(current["report"]["results"][0]["follow_up"][0]["action"], "stop")
+
+    def test_saved_baseline_advances_only_on_explicit_update(self):
+        task = self.save(self.query(text=self.bundled, **self.scope))
+        data = source(
+            software="joplin",
+            source_type="feedback",
+            version="2.14",
+            tags=["遇到问题"],
+            text="随附备份插件无法启动",
+        )
+        proposal = post(self.editor, data)
+        workflow.review(self.reviewer, proposal["revision_id"], "accept")
+        changed = self.resume(task)
+        saved = self.save(changed, id=task["id"], version=1)
+        self.assertEqual(self.resume(saved)["changes"]["evidence"], [])
+        journal = ResearchTask.objects.get().snapshot["journal"]
+        self.assertEqual(journal[0]["decisions"], changed["changes"]["decisions"])
+        ref = changed["changes"]["evidence"][0]
+        update = post(
+            self.editor,
+            dict(data, object_id=ref["entry_id"], base=1, text="随附备份插件无法启动，已回访"),
+        )
+        workflow.review(self.reviewer, update["revision_id"], "accept")
+        self.assertEqual(
+            self.resume(saved)["changes"]["evidence"],
+            [dict(entry_id=ref["entry_id"], previous=1, number=2)],
+        )
+
+    def test_legacy_task_never_fabricates_new_evidence(self):
+        task = self.save(self.query(text=self.bundled, **self.scope))
+        row = ResearchTask.objects.get()
+        for key in ("baseline", "excluded_versions", "journal"):
+            row.snapshot.pop(key)
+        row.save()
+        result = self.resume(task)
+        self.assertFalse(result["changes"]["comparable"])
+        self.assertEqual(result["changes"]["evidence"], [])
+        saved = self.save(result, id=task["id"], version=1)
+        self.assertTrue(self.resume(saved)["changes"]["comparable"])
+
+    def test_watch_excluded_project_in_original_scope_without_restoring(self):
+        first = self.query(text=self.bundled, **self.scope)
+        excluded = self.query(previous=first["round"]["token"], exclude=["joplin"])
+        task = self.save(excluded)
+        for version in ("3.0", "2.14"):
+            item = post(
+                self.editor,
+                source(
+                    software="joplin",
+                    source_type="feedback",
+                    version=version,
+                    url="https://example.org/" + version,
+                    text="随附备份插件已可用",
+                    tags=["持续使用"],
+                ),
+            )
+            workflow.review(self.reviewer, item["revision_id"], "accept")
+            result = self.resume(task)
+            hints = result["changes"]["reconsider"]
+            self.assertEqual(len(hints), int(version == "2.14"))
+            self.assertEqual(result["round"]["excluded"], ["joplin"])
+        self.assertEqual(hints[0]["key"], "bundled")
+        self.assertEqual(hints[0]["reason"], "feedback")
+
+    def test_other_candidate_version_does_not_filter_excluded_claims(self):
+        first = self.query(text=self.bundled, **self.scope)
+        excluded = self.query(previous=first["round"]["token"], exclude=["joplin"])
+        scoped = self.query(
+            previous=excluded["round"]["token"], candidate="joplin-backup", target_version="3.0"
+        )
+        saved = self.save(scoped)
+        watch = ResearchTask.objects.get().snapshot["baseline"]["watch"]["products"]["joplin"]
+        self.assertEqual(watch["target"], "2.14")
+        self.assertTrue(any(r[0] == "bundled" and r[3] == "yes" for r in watch["rows"]))
+        self.assertFalse(self.resume(saved)["changes"]["reconsider"])
 
     def test_empty_candidate_set_survives_and_can_be_restored(self):
         first = self.query(text=self.bundled)

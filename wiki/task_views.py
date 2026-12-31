@@ -7,7 +7,7 @@ from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_GET, require_POST
 from rest_framework.exceptions import APIException, ValidationError
 
-from . import research_rounds, research_tasks
+from . import research_rounds, research_tasks, task_changes
 from .core_views import error_text
 
 
@@ -75,6 +75,7 @@ def resume_task(request, task_id):
         round_minutes=research_rounds.TTL // 60,
         auto=result,
         editing=task,
+        task_refs=task_changes.references(result["report"] or {}).values(),
         candidate=state["candidate"],
         target_version=state["target_version"],
         continuing=True,
