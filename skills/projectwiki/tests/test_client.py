@@ -210,6 +210,84 @@ class ClientTest(unittest.TestCase):
             ),
         )
 
+    def editable_record(self, *args, excluded=(), **kwargs):
+        record = self.auto_record(*args, **kwargs)
+        record["round"].update(excluded=list(excluded), site=self.site)
+        return record
+
+    def test_auto_replace_removes_every_fragment_with_same_key(self):
+        path = Path(self.enterContext(tempfile.TemporaryDirectory())) / "prior.json"
+        old = self.editable_record()
+        old["analysis"]["items"].append(dict(old["analysis"]["items"][0], phrase="每月留一份"))
+        path.write_text(json.dumps(old), encoding="utf-8")
+        current = self.server.mode = self.editable_record()
+        current["analysis"]["items"][0].update(phrase="最好按月保留", required=False)
+        current["report"]["results"][0]["checks"][0]["required"] = False
+        args = ("auto", "--previous", path, "--remove", "monthly")
+        self.invoke(*args, expected=1)
+        self.assertFalse(self.calls)
+        self.invoke(*args, "最好按月保留")
+        self.assertEqual(
+            json.loads(self.calls[0][3]),
+            dict(
+                previous="a" * 43,
+                text="最好按月保留",
+                remove=["monthly"],
+                candidate="backup",
+                target_version="2",
+            ),
+        )
+        self.server.mode = old
+        self.invoke(*args, "最好按月保留", expected=1)
+        self.server.mode = self.editable_record()
+        self.invoke(*args, "最好按月保留", expected=1)
+
+    def test_auto_exclude_then_restore_from_empty_report(self):
+        path = Path(self.enterContext(tempfile.TemporaryDirectory())) / "prior.json"
+        path.write_text(json.dumps(self.editable_record()), encoding="utf-8")
+        args = ("auto", "--previous", path)
+        empty = self.editable_record("", "", excluded=["backup"])
+        empty["report"] = None
+        self.server.mode = empty
+        path.write_text(self.invoke(*args, "--exclude", "backup"), encoding="utf-8")
+        self.assertEqual(
+            json.loads(self.calls[0][3]),
+            dict(
+                previous="a" * 43,
+                text="",
+                candidate="backup",
+                target_version="2",
+                exclude=["backup"],
+            ),
+        )
+        self.server.mode = self.editable_record("", "")
+        self.invoke(*args, "--restore", "backup")
+        self.assertEqual(
+            json.loads(self.calls[1][3]),
+            dict(previous="a" * 43, text="", candidate="", target_version="", restore=["backup"]),
+        )
+        empty["round"]["site"] = "https://example.org"
+        path.write_text(json.dumps(empty), encoding="utf-8")
+        self.invoke(*args, "--restore", "backup", expected=1)
+        self.assertEqual(len(self.calls), 2)
+
+    def test_auto_rejects_invalid_adjustments_and_excluded_results(self):
+        path = Path(self.enterContext(tempfile.TemporaryDirectory())) / "prior.json"
+        path.write_text(json.dumps(self.editable_record("", "")), encoding="utf-8")
+        self.invoke("auto", "按月保留", "--exclude", "backup", expected=1)
+        args = ("auto", "--previous", path)
+        for flags in (
+            ("--remove", "unknown"),
+            ("--restore", "backup"),
+            ("--exclude", "../bad"),
+            ("--exclude", "backup", "--restore", "backup"),
+        ):
+            self.invoke(*args, *flags, expected=1)
+        self.assertFalse(self.calls)
+        for excluded in ([], ["backup", "other"]):
+            self.server.mode = self.editable_record("", "", excluded=excluded)
+            self.invoke(*args, "--exclude", "backup", "--exclude", "other", expected=1)
+
     def test_auto_previous_sends_only_marker_and_new_requirement(self):
         path = Path(self.enterContext(tempfile.TemporaryDirectory())) / "prior.json"
         for candidate, target, options in (

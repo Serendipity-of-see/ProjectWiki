@@ -28,6 +28,54 @@ class Terminal(io.StringIO):
 
 
 class SkillHttpTest(LiveServerTestCase):
+    def test_auto_edit_restore_across_empty_result(self):
+        self.token = Token.objects.create(user=account("edit-agent")).key
+        with TemporaryDirectory() as folder, self.settings(LOCAL=Path(folder)):
+            populate(account("editor", "edit_analysis"), account("reviewer", "review_source"))
+            call_command("sync_indexes", stdout=io.StringIO())
+            path = Path(folder) / "prior.json"
+            initial = self.invoke("auto", "必须按月保留")
+            path.write_text(initial, encoding="utf8")
+            scoped = json.loads(
+                self.invoke(
+                    "auto",
+                    "--previous",
+                    path,
+                    "--candidate",
+                    "joplin-backup",
+                    "--target-version",
+                    "1.6",
+                )
+            )
+            self.assertEqual(scoped["round"]["target_version"], "1.6")
+            relaxed = self.invoke("auto", "最好按月保留", "--previous", path, "--remove", "monthly")
+            self.assertFalse(json.loads(relaxed)["analysis"]["items"][0]["required"])
+            path.write_text(relaxed, encoding="utf8")
+            empty = self.invoke("auto", "--previous", path, "--exclude", "joplin-backup")
+            self.assertIsNone(json.loads(empty)["report"])
+            path.write_text(empty, encoding="utf8")
+            restored = json.loads(
+                self.invoke("auto", "--previous", path, "--restore", "joplin-backup")
+            )
+            self.assertEqual(restored["round"]["reused"], 1)
+            with patch(
+                "wiki.search_indexes.retrieve", side_effect=AssertionError("unexpected lookup")
+            ) as lookup:
+                page = self.client.post(
+                    "/research/auto/",
+                    dict(previous=restored["round"]["token"], exclude=["joplin-backup"]),
+                    HTTP_HOST=restored["round"]["site"].split("://", 1)[1],
+                )
+                lookup.assert_not_called()
+            self.assertContains(page, 'name="restore"')
+            self.assertNotContains(page, 'name="exclude"')
+            self.assertFalse(
+                any(
+                    row["software"] == "joplin-backup"
+                    for row in page.context["auto"]["history"]["results"]
+                )
+            )
+
     def test_auto_continue_on_same_site(self):
         self.token = Token.objects.create(user=account("agent")).key
         with TemporaryDirectory() as folder, self.settings(LOCAL=Path(folder)):

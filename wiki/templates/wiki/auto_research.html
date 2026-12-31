@@ -11,23 +11,52 @@
       {% if auto or continuing %}<a class="outline small" href="{% url 'auto_research' %}">新调研</a>{% endif %}
     </div>
   </div>
-  <p class="muted">只查站内资料，不向外部网站发送需求。每轮结果最多临时保留 {{ round_minutes }} 分钟，供追加条件时复用。请勿填写隐私信息。</p>
+  <p class="muted">只查站内资料，不向外部网站发送需求。每轮结果最多临时保留 {{ round_minutes }} 分钟，供调整条件和候选时复用。请勿填写隐私信息。</p>
   {% if error %}<p class="notice error" role="alert">{{ error }}</p>{% endif %}
   {% if error and continuing %}
-    <p>本轮未追加。请返回上一页核对新增条件，或开始新调研。</p>
+    <p>本轮未应用调整。请返回上一页核对条件和候选，或开始新调研。</p>
     {% if text %}<p class="gap">{{ text }}</p>{% endif %}
   {% else %}
     <form method="post" action="{% url 'auto_research' %}" class="panel question">
       {% csrf_token %}
       {% if auto.round.token %}
         <input type="hidden" name="previous" value="{{ auto.round.token }}">
+        <label for="additional">追加条件（可选）</label>
         <div class="ask">
-          <input type="text" name="text" required maxlength="600" aria-label="新增需求" placeholder="例如，最好长期恢复附件">
-          <button class="primary">追加条件</button>
+          <input id="additional" type="text" name="text" maxlength="600" aria-label="新增需求" placeholder="只填新增要求，例如，最好长期恢复附件">
         </div>
-        <p class="muted">只需填写新增条件，累计最多 8 项、600 字。可以补填软件或版本，替换原有限定请开始新调研。</p>
+        <div role="group" aria-labelledby="remove-label">
+          <h3 id="remove-label">移除条件</h3>
+          <p class="muted">勾选后会移除该条件的所有表述。要放宽要求，可同时在上方填入新的偏好。调整后至少保留一项，累计最多 8 项、600 字。</p>
+          <div class="require">
+            {% for key, label in removable %}
+              <label><input type="checkbox" name="remove" value="{{ key }}"> {{ label }}</label>
+            {% endfor %}
+          </div>
+        </div>
+        {% if auto.report.results %}
+          <div role="group" aria-labelledby="exclude-label">
+            <h3 id="exclude-label">排除候选</h3>
+            {% if candidate %}<p class="muted">排除已限定的 {{ candidate }} 将同时解除软件和版本限制。</p>{% endif %}
+            <div class="require">
+              {% for row in auto.report.results %}
+                <label><input type="checkbox" name="exclude" value="{{ row.slug }}"> {{ row.name }}（{{ row.slug }}）</label>
+              {% endfor %}
+            </div>
+          </div>
+        {% endif %}
+        {% if auto.round.excluded %}
+          <div role="group" aria-labelledby="restore-label">
+            <h3 id="restore-label">恢复已排除的候选</h3>
+            <div class="require">
+              {% for slug in auto.round.excluded %}
+                <label><input type="checkbox" name="restore" value="{{ slug }}"> {{ slug }}</label>
+              {% endfor %}
+            </div>
+          </div>
+        {% endif %}
       {% else %}
-        {% if continuing %}<p class="notice">本次结果无法继续追加。请返回上一页调整新增条件，或在下方输入完整需求重新调研。</p>{% endif %}
+        {% if continuing %}<p class="notice">本次结果无法继续调研。请返回上一页调整条件，或在下方输入完整需求重新调研。</p>{% endif %}
         <div class="ask">
           <input type="text" name="text" required maxlength="600" aria-label="自然语言需求" value="{% if not continuing %}{{ text }}{% endif %}" placeholder="例如，无需另装备份插件，最好长期恢复附件">
           <button class="primary">开始调研</button>
@@ -37,6 +66,12 @@
         <label>软件标识 <input name="candidate" value="{{ candidate }}" placeholder="可选，如 joplin" maxlength="100"{% if auto.round.token and candidate %} readonly{% endif %}></label>
         <label>目标版本 <input name="target_version" value="{{ target_version }}" placeholder="可选，如 2.14" maxlength="100"{% if auto.round.token and target_version %} readonly{% endif %}></label>
       </div>
+      {% if auto.round.token %}
+        <div class="actions flow">
+          <button class="primary">应用调整</button>
+          <span class="muted">仅调整条件或候选时可留空新增需求。</span>
+        </div>
+      {% endif %}
     </form>
   {% endif %}
   {% if auto %}

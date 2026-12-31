@@ -11,7 +11,13 @@ python -X utf8 -B -S $client --site $site auto "无需另装备份插件" --cand
 python -X utf8 -B -S $client --site $site auto "最好长期恢复附件" --previous round1.json | Set-Content -Encoding utf8 round2.json
 ~~~
 
-客户端核对 report.site、round 和已有条件，只发送新增文本、候选、版本及 round.token，不转发原报告。首次可不指定候选，后续可补充候选和版本。已指定的候选或版本不能更换。累计最多 8 个需求片段、合计 600 字。查看 round.reused 和 round.evaluated 了解复用与重新评估情况。上轮没有 report、缺少 round 或 token 为空时，请改用完整需求新查。旧站点的单次 auto 仍可使用。
+客户端核对站点、轮次和已有条件，只发送新增文本、调整选项、候选、版本及 round.token，不转发原报告。首次可不指定候选，后续可补充候选和版本。累计最多 8 个需求片段、合计 600 字。查看 round.reused 和 round.evaluated 了解复用与重新评估情况。缺少 round 或 token 为空时，请改用完整需求新查。旧站点的单次 auto 仍可使用。
+
+从 v0.22 起，以下三个参数仅限续轮，均可重复。仅调整条件或候选时可以省略正文。
+
+- `--remove monthly` 删除同一功能标识下的所有旧片段。至少保留一项条件，或同时提供替代需求。例如 `auto --previous prior.json --remove monthly "最好按月保留"` 将原来的硬条件改为偏好。
+- `--exclude joplin` 将软件加入 round.excluded。排除已锁定的候选会同时解除其版本限制。全部候选都被排除时，即使 report 为空，仍可凭非空标记和匹配的 round.site 续查。
+- `--restore joplin` 让软件重新参与筛选。恢复不会自动锁定该候选或原版本。
 
 对已允许访问的站点执行以下命令。仅使用可公开的需求文字。
 

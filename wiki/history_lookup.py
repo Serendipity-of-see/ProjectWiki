@@ -7,10 +7,12 @@ from . import children, history_documents, runtime
 PUBLIC = ("kind", "id", "title", "excerpt", "href", "software", "revision_ids", "producer")
 
 
-def _ids(value, phrases):
+def _ids(value, phrases, saved=None):
     if not isinstance(value, dict) or value.keys() - set(phrases):
         raise ValueError
     groups = [_checked(value.get(q, [])) for q in phrases]
+    if saved is not None:
+        saved.update(zip(phrases, groups, strict=True))
     merged = (i for batch in zip_longest(*groups) for i in batch if i is not None)
     return list(dict.fromkeys(merged))[:64]
 
@@ -25,8 +27,8 @@ def _checked(ids):
     return list(dict.fromkeys(ids))
 
 
-def lookup(request, q, kind, *, parts=(), candidate="", prior=None):
-    phrases = tuple(dict.fromkeys([q, *parts]))
+def lookup(request, q, kind, *, parts=(), candidate="", prior=None, excluded=(), saved=None):
+    phrases = tuple(dict.fromkeys(p for p in [q, *parts] if p))
     plugins = children.active("indexes", request)
     warnings = []
     groups = []
@@ -37,16 +39,24 @@ def lookup(request, q, kind, *, parts=(), candidate="", prior=None):
         warnings.append("未启用检索子插件，请在插件管理中选择索引。")
     else:
         for category in history_documents.KINDS if kind == "all" else (kind,):
-            ids = runtime.call(
-                request,
-                "indexes",
-                "retrieve",
-                plugins=plugins,
-                phrases=phrases,
-                warnings=warnings,
-                kind=category,
-                cache=cache,
-                validate=lambda value: _ids(value, phrases),
+            ids = (
+                runtime.call(
+                    request,
+                    "indexes",
+                    "retrieve",
+                    plugins=plugins,
+                    phrases=phrases,
+                    warnings=warnings,
+                    kind=category,
+                    cache=cache,
+                    validate=lambda value, category=category: _ids(
+                        value,
+                        phrases,
+                        saved.setdefault(category, {}) if saved is not None else None,
+                    ),
+                )
+                if phrases
+                else []
             )
             if ids is None:
                 warnings.append("索引暂不可用，结果可能不完整。")
@@ -59,7 +69,9 @@ def lookup(request, q, kind, *, parts=(), candidate="", prior=None):
                     [
                         {k: rows[i][k] for k in PUBLIC}
                         for i in ids
-                        if i in rows and (not candidate or rows[i]["software"] in ("", candidate))
+                        if i in rows
+                        and rows[i]["software"] not in excluded
+                        and (not candidate or rows[i]["software"] in ("", candidate))
                     ]
                 )
     merged = (row for batch in zip_longest(*groups) for row in batch if row is not None)

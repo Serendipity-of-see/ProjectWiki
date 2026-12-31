@@ -50,7 +50,7 @@ def save(request, state):
 
 
 class Memo:
-    """Each provider opts in and supplies its dependencies. Discard obsolete cells."""
+    """Each provider opts in and supplies its dependencies. Never trust a stale hit."""
 
     def __init__(self, state, target, terms):
         self.terms = {term.key: term for term in terms}
@@ -81,6 +81,15 @@ class Memo:
         if len(self.cells) < MAX_CELLS:
             self.cells[key] = (fingerprint, value)
         return value
+
+    def snapshot(self):
+        # Keep a bounded tail for undo. Restoration still verifies each dependency.
+        cells = self.cells.copy()
+        for key, value in self.previous.items():
+            if len(cells) >= MAX_CELLS:
+                break
+            cells.setdefault(key, value)
+        return cells
 
     def counts(self, results):
         directions = [

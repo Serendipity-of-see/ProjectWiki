@@ -331,14 +331,19 @@ def _research_response(data, site):
     return data
 
 
-def _round(data):
+def _slug(value):
+    return isinstance(value, str) and bool(re.fullmatch(r"[A-Za-z0-9_-]{1,100}", value))
+
+
+def _round(data, site):
     state = data.get("round") if isinstance(data, dict) else None
+    fields = {"token", "candidate", "target_version", "reused", "evaluated"}
     if (
         not isinstance(state, dict)
-        or state.keys() != {"token", "candidate", "target_version", "reused", "evaluated"}
+        or state.keys() not in (fields, fields | {"excluded", "site"})
         or not isinstance(state["token"], str)
         or not re.fullmatch(r"(?:[A-Za-z0-9_-]{43})?", state["token"])
-        or (state["token"] and data.get("report") is None)
+        or (state["token"] and data.get("report") is None and "site" not in state)
         or not isinstance(state["candidate"], str)
         or not re.fullmatch(r"[A-Za-z0-9_-]{0,100}", state["candidate"])
         or (
@@ -348,18 +353,41 @@ def _round(data):
         or any(type(state[k]) is not int or state[k] < 0 for k in ("reused", "evaluated"))
     ):
         raise ClientError("调研轮次无效，请从完整的同站记录续查。")
+    if "site" in state:
+        excluded = state["excluded"]
+        if (
+            state["site"] != site
+            or not isinstance(excluded, list)
+            or not all(_slug(k) for k in excluded)
+            or len(set(excluded)) != len(excluded)
+            or state["candidate"] in excluded
+        ):
+            raise ClientError("调研站点或排除列表无效。")
     return state
 
 
-def auto_research(site, text, candidate, target, previous=None):
+def auto_research(
+    site, text, candidate, target, previous=None, *, remove=(), exclude=(), restore=()
+):
     """Make exactly one request, preserving the report with locally checked directions."""
-    if not valid_text(text, 600):
+    changes = {
+        key: values
+        for key, values in (("remove", remove), ("exclude", exclude), ("restore", restore))
+        if values
+    }
+    if changes and previous is None:
+        raise ClientError("请使用 --previous 指定要调整的上轮记录。")
+    scope_only = previous is not None and (candidate or target)
+    if not ((changes or scope_only) and text == "") and not valid_text(text, 600):
         raise ClientError("请提供 1 至 600 字的公开需求。")
     prior = ()
-    payload = {}
+    payload = changes.copy()
+    excluded = set()
+    require_scope = bool(changes)
     if previous is not None:
         record = _read_record(previous)
-        state = _round(record)
+        state = _round(record, site)
+        require_scope = require_scope or "site" in state
         old_candidate, old_version = state["candidate"], state["target_version"]
         if (
             not state["token"]
@@ -367,9 +395,26 @@ def auto_research(site, text, candidate, target, previous=None):
             or (old_version and target and target.strip() != old_version)
         ):
             raise ClientError("上轮不可续查或范围已改变，请重新开始。")
-        _auto_response(record, site, None, old_candidate, old_version)
-        prior = record["analysis"]["items"]
+        excluded = set(state.get("excluded", []))
+        _auto_response(record, site, None, old_candidate, old_version, excluded=excluded)
+        items = record["analysis"]["items"]
+        if (
+            any(
+                len(set(values)) != len(values) or not all(_slug(k) for k in values)
+                for values in changes.values()
+            )
+            or not set(remove) <= {item["key"] for item in items}
+            or not set(restore) <= excluded
+            or set(exclude) & excluded
+        ):
+            raise ClientError("请检查需要删除的条件和排除或恢复的软件标识。")
+        excluded = (excluded - set(restore)) | set(exclude)
+        prior = [item for item in items if item["key"] not in remove]
+        if not prior and not text:
+            raise ClientError("至少保留一项需求，或输入替代条件。")
         candidate = candidate or old_candidate
+        if candidate in excluded and candidate != old_candidate:
+            raise ClientError("不能指定已排除的候选。")
         target = target or old_version
         payload["previous"] = state["token"]
     if candidate and not re.fullmatch(r"[A-Za-z0-9_-]{1,100}", candidate):
@@ -379,16 +424,43 @@ def auto_research(site, text, candidate, target, previous=None):
     target = target.strip()
     payload.update(text=text, candidate=candidate, target_version=target)
     data = request(site, "auto-research", body=serialize(payload).encode("utf-8"))
+    if candidate in excluded:
+        candidate = target = ""
     return _auto_response(
-        data, site, text, candidate, target, prior, continuing=previous is not None
+        data,
+        site,
+        text,
+        candidate,
+        target,
+        prior,
+        continuing=previous is not None,
+        excluded=excluded,
+        require_scope=require_scope,
+        replacing=bool(remove),
     )
 
 
-def _auto_response(data, site, text, candidate, target, prior=(), *, continuing=False):
+def _auto_response(
+    data,
+    site,
+    text,
+    candidate,
+    target,
+    prior=(),
+    *,
+    continuing=False,
+    excluded=(),
+    require_scope=False,
+    replacing=False,
+):
     fields = {"mode", "analysis", "history", "report", "warnings"}
     if "round" in data or continuing:
-        state = _round(data)
+        state = _round(data, site)
         fields.add("round")
+        if (require_scope and "site" not in state) or set(state.get("excluded", [])) != set(
+            excluded
+        ):
+            raise ClientError("排除列表与请求不一致。")
         if state["candidate"] != candidate or state["target_version"] != target:
             raise ClientError("本轮调研范围与请求不符。")
     if (
@@ -402,7 +474,17 @@ def _auto_response(data, site, text, candidate, target, prior=(), *, continuing=
     if sum(len(i["phrase"]) for i in items) > 600 or any(i not in items for i in prior):
         raise ClientError("累计需求超长或上轮条件发生变化。")
     _history_response(data["history"], "all")
+    if any(row["software"] in excluded for row in data["history"]["results"]):
+        raise ClientError("历史结果含已排除的候选。")
     if data["report"] is not None:
+        if replacing and text:
+            remaining = text
+            for phrase in sorted({i["phrase"] for i in items}, key=len, reverse=True):
+                remaining = remaining.replace(phrase, "", 1)
+            if re.sub(
+                r"[，,；;、。！!\s]+|并且|以及|同时还要|还要|\band\b", "", remaining, flags=re.I
+            ):
+                raise ClientError("替换后的条件未覆盖完整原文，请检查限制及偏好。")
         report = _research_response(data["report"], site)
         if report.get("target_version", "") != target:
             raise ClientError("调研报告与指定版本不符。")
@@ -428,7 +510,11 @@ def _auto_response(data, site, text, candidate, target, prior=(), *, continuing=
                 raise ClientError("报告中的条件与需求不一致。")
         plan = research_plan(report, target)
         for row, checked in zip(report["results"], plan["results"], strict=True):
-            if candidate and row.get("slug") != candidate:
+            if (
+                not _slug(row.get("slug"))
+                or row["slug"] in excluded
+                or (candidate and row.get("slug") != candidate)
+            ):
                 raise ClientError("调研报告与指定候选不符。")
             row["follow_up"] = checked["follow_up"]
         report["warnings"] = plan["warnings"]
@@ -792,7 +878,13 @@ def parse_args(argv):
     )
     commands = parser.add_subparsers(dest="action", required=True)
     auto = commands.add_parser("auto", help="一次请求查看需求拆解、历史线索和可用的调研报告")
-    auto.add_argument("text", help="1 至 600 字的公开需求")
+    auto.add_argument("text", nargs="?", default="", help="公开需求，续轮仅调整条件或候选时可省略")
+    for key, desc in (
+        ("remove", "移除条件标识"),
+        ("exclude", "排除软件标识"),
+        ("restore", "恢复软件标识"),
+    ):
+        auto.add_argument("--" + key, action="append", default=[], help=desc + "，仅续轮，可重复")
     auto.add_argument("--candidate", default="", help="限定一个软件标识")
     auto.add_argument("--target-version", default="", help="指定候选的版本")
     auto.add_argument(
@@ -858,7 +950,14 @@ def main(argv=None):
             print(
                 serialize(
                     auto_research(
-                        args.site, args.text, args.candidate, args.target_version, args.previous
+                        args.site,
+                        args.text,
+                        args.candidate,
+                        args.target_version,
+                        args.previous,
+                        remove=args.remove,
+                        exclude=args.exclude,
+                        restore=args.restore,
                     )
                 )
             )
