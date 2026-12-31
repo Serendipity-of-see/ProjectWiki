@@ -55,7 +55,9 @@ class LocalSite(BaseHTTPRequestHandler):
             return
         if self.server.mode == "echo":
             response = {"error": auth}
-        elif self.path in ("/api/v1/history", "/api/v1/auto-research"):
+        elif self.path in ("/api/v1/history", "/api/v1/auto-research") or self.path.startswith(
+            "/api/v1/research-tasks"
+        ):
             response = self.server.mode
         elif self.path == "/api/v1/analyze":
             response = {
@@ -150,6 +152,99 @@ class ClientTest(unittest.TestCase):
         self.assertEqual(result, expected, output)
         self.prompted = prompt.called
         return output
+
+    def test_private_task_list_save_update_and_resume(self):
+        path = Path(self.enterContext(tempfile.TemporaryDirectory())) / "prior.json"
+        path.write_text(json.dumps(self.editable_record()), encoding="utf-8")
+        task = dict(id=str(uuid4()), title="笔记备份", version=1, updated_at="2026-02-02T12:00:00Z")
+        self.server.mode = {"tasks": [task]}
+        self.assertIn(task["id"], self.invoke("tasks"))
+        self.assertEqual(
+            self.calls[-1], ("GET", "/api/v1/research-tasks", f"Token {self.token}", b"")
+        )
+        self.server.mode = {"task": task}
+        args = ("save-task", path, "--title", task["title"])
+        payload = dict(previous="a" * 43, title=task["title"])
+        self.invoke(*args)
+        self.assertEqual(
+            self.calls[-1][:3], ("POST", "/api/v1/research-tasks", f"Token {self.token}")
+        )
+        self.assertEqual(json.loads(self.calls[-1][3]), payload)
+        task["version"] = 2
+        self.invoke(*args, "--task", task["id"], "--version", "1")
+        self.assertEqual(json.loads(self.calls[-1][3]), dict(payload, id=task["id"], version=1))
+        self.server.mode = self.editable_record()
+        with (
+            patch("sys.stdin", Terminal()),
+            patch("sys.stderr", Terminal()) as err,
+            patch("sys.stdout", io.StringIO()) as out,
+            patch.object(wiki.getpass, "getpass", return_value=self.token),
+        ):
+            self.assertEqual(wiki.main(["--site", self.site, "resume-task", task["id"]]), 0)
+        self.assertIn(self.site, err.getvalue())
+        self.assertNotIn(self.token, out.getvalue() + err.getvalue())
+        self.assertEqual(json.loads(out.getvalue())["round"], self.server.mode["round"])
+        self.assertEqual(
+            self.calls[-1],
+            ("POST", f"/api/v1/research-tasks/{task['id']}/resume", f"Token {self.token}", b"{}"),
+        )
+        self.assertEqual(len(self.calls), 4)
+        path.write_text(out.getvalue(), encoding="utf-8")
+        self.server.mode = self.editable_record(extra=True)
+        self.invoke("auto", "错时同步", "--previous", path)
+        self.assertIsNone(self.calls[-1][2])
+
+    def test_private_tasks_reject_bad_inputs_before_prompt(self):
+        path = Path(self.enterContext(tempfile.TemporaryDirectory())) / "prior.json"
+        args = ("save-task", path, "--title", "备份")
+        for command in (args, ("tasks",), ("resume-task", uuid4())):
+            self.invoke(*command, tty=False, expected=1)
+            self.assertFalse(self.prompted)
+        for flags in (
+            ("--task", uuid4()),
+            ("--version", "2"),
+            ("--task", uuid4(), "--version", "0"),
+        ):
+            self.invoke(*args, *flags, expected=1)
+            self.assertFalse(self.prompted)
+        for field in ("round", "report"):
+            record = self.editable_record()
+            record[field]["site"] = "https://example.org"
+            path.write_text(json.dumps(record), encoding="utf-8")
+            self.invoke(*args, expected=1)
+            self.assertFalse(self.prompted)
+        self.assertFalse(self.calls)
+
+    def test_private_task_malformed_responses_are_not_retried(self):
+        task = dict(id=str(uuid4()), title="笔记备份", version=1, updated_at="2026-02-02T12:00:00Z")
+        for changes in (
+            dict(updated_at="oops"),
+            dict(version=True),
+            dict(id="x"),
+            dict(extra="secret"),
+        ):
+            self.server.mode = {"tasks": [task | changes]}
+            self.assertNotIn(task["title"], self.invoke("tasks", expected=1))
+        path = Path(self.enterContext(tempfile.TemporaryDirectory())) / "prior.json"
+        path.write_text(json.dumps(self.editable_record()), encoding="utf-8")
+        self.server.mode = {"task": task}
+        self.invoke(
+            "save-task",
+            path,
+            "--title",
+            task["title"],
+            "--task",
+            task["id"],
+            "--version",
+            "1",
+            expected=1,
+        )
+        self.server.mode = self.editable_record()
+        self.server.mode["round"]["site"] = "https://example.org"
+        self.invoke("resume-task", task["id"], expected=1)
+        self.server.mode = "redirect"
+        self.invoke("tasks", expected=1)
+        self.assertEqual(len(self.calls), 7)
 
     def test_auto_uses_one_anonymous_request_and_checks_nested_payload(self):
         self.server.mode = dict(

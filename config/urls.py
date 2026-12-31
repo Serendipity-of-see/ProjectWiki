@@ -16,6 +16,8 @@ from wiki import (
     profile_views,
     relation_views,
     research_views,
+    task_api,
+    task_views,
     views,
 )
 from wiki.discovery import selection
@@ -26,6 +28,13 @@ urlpatterns = [
     path("research/", research_views.research, name="research"),
     path("research/auto/", auto_views.auto_form, name="auto_research"),
     path("api/v1/auto-research", auto_views.auto_api, name="auto_api"),
+    path("research/tasks/", task_views.tasks, name="research_tasks"),
+    path("research/tasks/save/", task_views.save_task, name="save_task"),
+    path("research/tasks/<uuid:task_id>/resume/", task_views.resume_task, name="resume_task"),
+    path("research/tasks/<uuid:task_id>/delete/", task_views.delete_task, name="delete_task"),
+    path("api/v1/research-tasks", task_api.tasks, name="tasks_api"),
+    path("api/v1/research-tasks/<uuid:task_id>/resume", task_api.resume, name="resume_task_api"),
+    path("api/v1/research-tasks/<uuid:task_id>/delete", task_api.delete, name="delete_task_api"),
     path("research/history/", history_views.history, name="history"),
     path("api/v1/history", history_views.history_api, name="history_api"),
     path("api/v1/analyze", analysis_views.analyze_api, name="analyze_api"),

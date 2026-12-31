@@ -7,6 +7,7 @@ from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
 from django.conf import settings
+from django.core.cache import cache
 from django.core.management import call_command
 from django.test import LiveServerTestCase, override_settings
 from rest_framework.authtoken.models import Token
@@ -28,6 +29,22 @@ class Terminal(io.StringIO):
 
 
 class SkillHttpTest(LiveServerTestCase):
+    def test_saved_task_across_cache_reset(self):
+        self.token = Token.objects.create(user=account("task-agent")).key
+        with TemporaryDirectory() as folder, self.settings(LOCAL=Path(folder)):
+            populate(account("editor", "edit_analysis"), account("reviewer", "review_source"))
+            path = Path(folder) / "prior.json"
+            path.write_text(self.invoke("auto", "必须按月保留"), encoding="utf8")
+            saved = self.invoke("save-task", path, "--title", "备份", authenticated=True)
+            task = json.loads(saved)["task"]
+            self.assertEqual(json.loads(self.invoke("tasks", authenticated=True))["tasks"], [task])
+            cache.clear()
+            restored = self.invoke("resume-task", task["id"], authenticated=True)
+            self.assertGreater(json.loads(restored)["round"]["reused"], 0)
+            path.write_text(restored, encoding="utf8")
+            result = json.loads(self.invoke("auto", "最好长期恢复附件", "--previous", path))
+            self.assertEqual(len(result["analysis"]["items"]), 2)
+
     def test_auto_edit_restore_across_empty_result(self):
         self.token = Token.objects.create(user=account("edit-agent")).key
         with TemporaryDirectory() as folder, self.settings(LOCAL=Path(folder)):

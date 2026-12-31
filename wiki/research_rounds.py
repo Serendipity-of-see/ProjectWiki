@@ -79,7 +79,7 @@ class Memo:
         else:
             value = compute()
         if len(self.cells) < MAX_CELLS:
-            self.cells[key] = (fingerprint, value)
+            self.cells[key] = (fingerprint, value, self.provider)
         return value
 
     def snapshot(self):

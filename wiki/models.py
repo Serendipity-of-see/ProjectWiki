@@ -10,6 +10,20 @@ from django.db.models import Q
 USER = settings.AUTH_USER_MODEL
 
 
+class ResearchTask(models.Model):
+    """An explicitly saved, account-private research baseline."""
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    owner = models.ForeignKey(USER, on_delete=models.CASCADE, related_name="research_tasks")
+    title = models.CharField(max_length=120)
+    version = models.PositiveIntegerField(default=1)
+    updated_at = models.DateTimeField(auto_now=True)
+    snapshot = models.JSONField()
+
+    class Meta:
+        indexes = [models.Index(fields=["owner", "-updated_at"], name="wiki_task_owner_time")]
+
+
 def default_paths():
     return {"default": "默认用法"}
 

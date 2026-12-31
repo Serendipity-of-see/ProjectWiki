@@ -102,7 +102,7 @@ def _path(
 
         if memo is None:
             return compute()
-        return memo.compute(
+        result = memo.compute(
             "finding",
             (product.slug, path, item.key, version),
             (
@@ -114,6 +114,17 @@ def _path(
             ),
             compute,
         )
+        # Durable tasks keep claim references, never the cited author's prose.
+        if not result.reason and result.verdict in {"yes", "no"}:
+            reason = next(
+                c.text
+                for c, _ in group
+                if c.entry_id in result.claims and c.verdict == result.verdict
+            )
+            return Finding(
+                result.key, result.verdict, reason.strip() or "详见引用资料。", result.claims
+            )
+        return result
 
     def evaluate(version: str) -> Decision:
         checks = tuple(

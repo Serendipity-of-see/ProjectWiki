@@ -8,7 +8,7 @@ from rest_framework.exceptions import ValidationError
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 
-from . import auto_research, research_rounds
+from . import auto_research, research_rounds, research_tasks
 from .core_views import error_text
 
 
@@ -58,7 +58,20 @@ def auto_form(request):
         try:
             if request.FILES:
                 raise ValidationError("自动调研不接受文件。")
-            result = _run(request, _form_data(data))
+            fields = _form_data(data)
+            if "edit_id" in fields or "edit_version" in fields:
+                task_id = fields.pop("edit_id", "")
+                version = fields.pop("edit_version", "")
+                if not request.user.is_authenticated or not fields.get("previous"):
+                    raise ValidationError("请登录后重新打开任务。")
+                task = next(
+                    (t for t in research_tasks.list_tasks(request) if t["id"] == task_id), None
+                )
+                if task and str(task["version"]) == version:
+                    context["editing"] = task
+                else:
+                    context["detached"] = True
+            result = _run(request, fields)
         except ValidationError as exc:
             context["error"] = error_text(exc.detail)
         else:

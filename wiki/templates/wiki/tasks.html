@@ -1,0 +1,25 @@
+{% extends shell_template %}
+{% load static %}
+{% block title %}我的调研任务{% endblock %}
+{% block styles %}<link rel="stylesheet" href="{% static 'wiki/research.css' %}">{% endblock %}
+{% block main %}
+<div class="research">
+  <div class="row"><h1>我的调研任务</h1>{% if plugins.analysis and plugins.research %}<a href="{% url 'auto_research' %}">新调研</a>{% endif %}</div>
+  <p class="muted">恢复时核对当前公开证据。只有主动保存才会更新任务。共用账号的其他人也能查看这些记录。</p>
+  {% if error %}<p class="notice" role="alert">{{ error }}</p>{% endif %}
+  {% for task in tasks %}
+  <article class="panel report">
+    <div class="row"><h2>{{ task.title }}</h2><span>第 {{ task.version }} 版 · {{ task.updated_at }}</span></div>
+    <div class="actions">
+      {% if plugins.analysis and plugins.research %}<form method="post" action="{% url 'resume_task' task.id %}">{% csrf_token %}<button class="primary">恢复调研</button></form>{% endif %}
+      <details><summary>删除任务</summary>
+        <form method="post" action="{% url 'delete_task' task.id %}">{% csrf_token %}
+          <input type="hidden" name="version" value="{{ task.version }}">
+          <button class="outline">确认删除「{{ task.title }}」</button>
+        </form>
+      </details>
+    </div>
+  </article>
+  {% empty %}<p>还没有保存的调研任务。</p>{% endfor %}
+</div>
+{% endblock %}

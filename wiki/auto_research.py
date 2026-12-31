@@ -119,9 +119,10 @@ def run(
     remove=(),
     exclude=(),
     restore=(),
+    saved_state=None,
 ):
     rules = require_plugins(request)
-    state = research_rounds.resume(request, previous)
+    state = saved_state if saved_state is not None else research_rounds.resume(request, previous)
     candidate, target_version = _scope(state, candidate, target_version)
     prior, excluded, candidate, target_version = _edit(
         state, remove, exclude, restore, candidate, target_version
@@ -150,7 +151,12 @@ def run(
         conditions = semantic_reuse.verified_conditions(
             "，".join(i["phrase"] for i in items), items, terms
         )
-    history, matches = _history(request, text, added, prior, state, candidate, excluded)
+    # Long-lived tasks may outlast an index rebuild. Refresh local recall only,
+    # keeping the evidence baseline and dependency-checked cells below.
+    if saved_state is not None:
+        history, matches = _history(request, "", items, [], {}, candidate, excluded)
+    else:
+        history, matches = _history(request, text, added, prior, state, candidate, excluded)
     warnings = []
     result = dict(mode="auto", analysis=analysis, history=history, report=None, warnings=warnings)
     progress = dict(

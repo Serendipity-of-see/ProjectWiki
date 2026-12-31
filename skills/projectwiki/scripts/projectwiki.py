@@ -1,4 +1,4 @@
-"""ProjectWiki v1 client. Only interactive submit can send contributions."""
+"""ProjectWiki v1 client. Account actions require interactive credentials."""
 
 import argparse
 import getpass
@@ -7,7 +7,7 @@ import json
 import re
 import sys
 import warnings
-from datetime import date
+from datetime import date, datetime
 from ipaddress import ip_address
 from pathlib import Path
 from urllib.parse import parse_qsl, urlsplit
@@ -112,7 +112,9 @@ def request(site, endpoint, *, body=None, token=None):
                 401: "检查该站的贡献账号令牌。",
                 403: "当前账号无权操作。",
                 404: "未找到可访问的对象、回执或接口。",
-                409: "存在冲突，请查当前修订和原回执，重新核对差异。",
+                409: "任务已更新，请重新打开后再操作。"
+                if endpoint.startswith("research-tasks")
+                else "存在冲突，请查当前修订和原回执，重新核对差异。",
             }.get(response.status, "站点请求失败。")
             raise ClientError(f"HTTP {response.status}，{reason}")
         raw = response.read(MAX_RESPONSE + 1)
@@ -798,6 +800,82 @@ def read_token(site):
     return token
 
 
+def _valid_task(row):
+    if (
+        not isinstance(row, dict)
+        or row.keys() != {"id", "title", "version", "updated_at"}
+        or not valid_uuid(row["id"])
+        or str(UUID(row["id"])) != row["id"]
+        or not valid_text(row["title"], 120)
+        or not positive(row["version"])
+        or not valid_text(row["updated_at"], 64)
+        or "T" not in row["updated_at"]
+    ):
+        return False
+    try:
+        datetime.fromisoformat(row["updated_at"])
+    except ValueError:
+        return False
+    return True
+
+
+def _task_round(data, site):
+    state = _round(data, site)
+    _auto_response(
+        data,
+        site,
+        None,
+        state["candidate"],
+        state["target_version"],
+        excluded=state.get("excluded", []),
+    )
+    if not state["token"]:
+        raise ClientError("此轮没有有效的续查标记。")
+    return state["token"]
+
+
+def task_request(args):
+    endpoint = "research-tasks"
+    body = None
+    if args.action == "save-task":
+        title = args.title.strip()
+        if not valid_text(title, 120):
+            raise ClientError("请提供 1 至 120 字的任务标题。")
+        if (args.task is None) != (args.version is None) or (
+            args.version is not None and not positive(args.version)
+        ):
+            raise ClientError("更新任务需同时提供 --task 和正整数 --version。")
+        payload = {"previous": _task_round(_read_record(args.file), args.site), "title": title}
+        if args.task is not None:
+            payload.update(id=str(args.task), version=args.version)
+        body = serialize(payload).encode("utf-8")
+    elif args.action == "resume-task":
+        endpoint += f"/{args.task}/resume"
+        body = b"{}"
+    print(f"任务操作 {args.action} · 目标站点 {args.site}", file=sys.stderr)
+    data = request(args.site, endpoint, body=body, token=read_token(args.site))
+    if args.action == "tasks":
+        if (
+            data.keys() != {"tasks"}
+            or not isinstance(data["tasks"], list)
+            or not all(map(_valid_task, data["tasks"]))
+        ):
+            raise ClientError("任务列表格式无效。")
+    elif args.action == "save-task":
+        row = data.get("task")
+        if (
+            data.keys() != {"task"}
+            or not _valid_task(row)
+            or row["title"] != title
+            or row["version"] != (args.version or 0) + 1
+            or (args.task is not None and row["id"] != str(args.task))
+        ):
+            raise ClientError("保存结果与请求不符，请先核对任务列表。")
+    else:
+        _task_round(data, args.site)
+    print(serialize(data))
+
+
 def valid_receipt_item(row):
     return (
         isinstance(row, dict)
@@ -877,6 +955,14 @@ def parse_args(argv):
         "--site", type=site_origin, help="站点根地址，远端仅限 HTTPS。离线 preview 可省略"
     )
     commands = parser.add_subparsers(dest="action", required=True)
+    commands.add_parser("tasks", help="列出本人已保存的调研任务")
+    save = commands.add_parser("save-task", help="保存同站 auto 记录，更新时须指定任务编号和版本")
+    save.add_argument("file", type=Path)
+    save.add_argument("--title", required=True)
+    save.add_argument("--task", type=UUID)
+    save.add_argument("--version", type=int)
+    resume = commands.add_parser("resume-task", help="读取本人任务并输出可续查的 auto JSON")
+    resume.add_argument("task", type=UUID)
     auto = commands.add_parser("auto", help="一次请求查看需求拆解、历史线索和可用的调研报告")
     auto.add_argument("text", nargs="?", default="", help="公开需求，续轮仅调整条件或候选时可省略")
     for key, desc in (
@@ -946,7 +1032,15 @@ def main(argv=None):
             raise ClientError(
                 "需要用户直接操作交互终端。可用 preview 离线核对，或前往网站手动操作。"
             )
-        if args.action == "auto":
+        if args.action in ("tasks", "save-task", "resume-task"):
+            if (
+                not sys.stdin.isatty()
+                or not sys.stderr.isatty()
+                or (args.action != "resume-task" and not sys.stdout.isatty())
+            ):
+                raise ClientError("任务操作需要用户本人在交互终端输入令牌。")
+            task_request(args)
+        elif args.action == "auto":
             print(
                 serialize(
                     auto_research(

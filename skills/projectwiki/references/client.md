@@ -1,5 +1,20 @@
 # ProjectWiki 客户端
 
+## 长期任务
+
+v0.23 支持将下方示例的 round1.json 保存到本人账号。请在可信站点和交互终端操作，远程使用 HTTPS。每次按提示隐藏输入账号令牌。请将 $id 替换为创建时返回的任务 UUID。
+
+~~~powershell
+python -X utf8 -B -S $client --site $site save-task round1.json --title "备份选型"
+python -X utf8 -B -S $client --site $site tasks
+$id = Read-Host "任务 UUID"
+python -X utf8 -B -S $client --site $site resume-task $id | Set-Content -Encoding utf8 restored.json
+python -X utf8 -B -S $client --site $site auto "最好长期恢复附件" --previous restored.json | Set-Content -Encoding utf8 next.json
+python -X utf8 -B -S $client --site $site save-task next.json --title "备份选型" --task $id --version 1
+~~~
+
+最后一行仅适用于打开时为第 1 版的任务。若有冲突，请重新打开并比较，或省略两个更新参数另存。恢复不会自动改写任务。删除请使用网页。完整报告包含短期续查凭据，请私下保管。
+
 ## 自动调研
 
 从 v0.21 起，可把上轮完整的 auto 输出保存为本地 UTF-8 JSON 文件，下一轮只输入新增需求。标记仅供同站续查，请勿公开。PowerShell 示例分两次保存，避免覆盖尚未读取的文件。
