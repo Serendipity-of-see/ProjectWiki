@@ -187,6 +187,88 @@ class ClientTest(unittest.TestCase):
             self.server.mode["report"]["results"][0]["checks"] = [dict(key=key, required=required)]
             self.invoke("auto", "按月保留", expected=1)
 
+    def auto_record(self, candidate="backup", version="2", extra=False):
+        items = [dict(phrase="按月保留", key="monthly", label="按月保留", required=True)]
+        if extra:
+            items.append(dict(phrase="错时同步", key="offline", label="错时同步", required=False))
+        checks = [dict(key=i["key"], required=i["required"]) for i in items]
+        return dict(
+            mode="auto",
+            warnings=[],
+            analysis=dict(mode="analysis", items=items, warnings=[], producers=[]),
+            history=dict(mode="history", results=[], warnings=["不要转发"]),
+            report=dict(
+                mode="research",
+                site=self.site,
+                checkpoint="token",
+                evidence=[],
+                target_version=version,
+                results=[dict(slug="backup", checks=checks)],
+            ),
+            round=dict(
+                candidate=candidate, target_version=version, token="a" * 43, reused=0, evaluated=1
+            ),
+        )
+
+    def test_auto_previous_sends_only_marker_and_new_requirement(self):
+        path = Path(self.enterContext(tempfile.TemporaryDirectory())) / "prior.json"
+        for candidate, target, options in (
+            ("backup", "2", []),
+            ("backup", "", ["--target-version", "2"]),
+            ("", "", ["--candidate", "backup", "--target-version", "2"]),
+        ):
+            self.server.mode = self.auto_record(candidate, target)
+            path.write_text(
+                self.invoke(
+                    "auto", "按月保留", "--candidate", candidate, "--target-version", target
+                ),
+                encoding="utf-8",
+            )
+            self.server.mode = self.auto_record(extra=True)
+            self.calls.clear()
+            result = json.loads(self.invoke("auto", "最好错时同步", "--previous", path, *options))
+            self.assertEqual(len(result["analysis"]["items"]), 2)
+            self.assertEqual(len(self.calls), 1)
+            self.assertEqual(self.calls[0][:3], ("POST", "/api/v1/auto-research", None))
+            self.assertEqual(
+                json.loads(self.calls[0][3]),
+                dict(
+                    text="最好错时同步", candidate="backup", target_version="2", previous="a" * 43
+                ),
+            )
+
+    def test_auto_previous_checks_scope_site_and_fragments(self):
+        path = Path(self.enterContext(tempfile.TemporaryDirectory())) / "prior.json"
+        record = self.auto_record()
+        args = ("auto", "错时同步", "--previous", path)
+        for changes in (
+            dict(token=""),
+            dict(token="a" * 42),
+            dict(candidate="../x"),
+            dict(reused=True),
+            dict(evaluated=-1),
+        ):
+            path.write_text(
+                json.dumps(dict(record, round=record["round"] | changes)), encoding="utf-8"
+            )
+            self.invoke(*args, expected=1)
+        path.write_text(
+            json.dumps(dict(record, report=dict(record["report"], site="https://example.org"))),
+            encoding="utf-8",
+        )
+        self.invoke(*args, expected=1)
+        path.write_text(json.dumps(record), encoding="utf-8")
+        self.invoke(*args, "--candidate", "other", expected=1)
+        self.invoke(*args, "--target-version", "3", expected=1)
+        self.assertFalse(self.calls)
+        for index in (0, 1):
+            self.server.mode = self.auto_record(extra=True)
+            self.server.mode["analysis"]["items"][index]["phrase"] = "按月保留错时同步"
+            self.invoke(*args, expected=1)
+        self.server.mode = self.auto_record(extra=True)
+        self.server.mode["analysis"]["items"][1]["phrase"] = "a" * 600
+        self.invoke("auto", "a" * 600, "--previous", path, expected=1)
+
     def test_history_is_anonymous_and_display_only(self):
         row = dict(
             kind="feedback",

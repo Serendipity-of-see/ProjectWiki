@@ -25,7 +25,7 @@ def _checked(ids):
     return list(dict.fromkeys(ids))
 
 
-def lookup(request, q, kind, *, parts=(), candidate=""):
+def lookup(request, q, kind, *, parts=(), candidate="", prior=None):
     phrases = tuple(dict.fromkeys([q, *parts]))
     plugins = children.active("indexes", request)
     warnings = []
@@ -51,6 +51,8 @@ def lookup(request, q, kind, *, parts=(), candidate=""):
             if ids is None:
                 warnings.append("索引暂不可用，结果可能不完整。")
                 break
+            if prior:
+                ids = list(dict.fromkeys([*ids, *prior.get(category, ())]))
             if ids:
                 rows = history_documents.resolve(category, ids)
                 groups.append(

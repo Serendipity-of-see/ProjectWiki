@@ -4,22 +4,48 @@
 {% block styles %}<link rel="stylesheet" href="{% static 'wiki/research.css' %}">{% endblock %}
 {% block main %}
 <div class="research">
-  <div class="row"><h1>自动调研</h1><a href="{% url 'research' %}">手动选择条件</a></div>
-  <p class="muted">先查站内历史，再按版本和用法核对证据。此页不会向外部网站发送需求。</p>
-  <form method="post" class="panel question">
-    {% csrf_token %}
-    <div class="ask">
-      <input type="text" name="text" required maxlength="600" aria-label="自然语言需求" value="{{ text }}" placeholder="例如，无需另装备份插件，最好长期恢复附件">
-      <button class="primary">开始调研</button>
+  <div class="row">
+    <h1>自动调研</h1>
+    <div class="actions">
+      <a href="{% url 'research' %}">手动选择条件</a>
+      {% if auto or continuing %}<a class="outline small" href="{% url 'auto_research' %}">新调研</a>{% endif %}
     </div>
-    <div class="row tools">
-      <label>软件标识 <input name="candidate" value="{{ candidate }}" placeholder="可选，如 joplin" maxlength="100"></label>
-      <label>目标版本 <input name="target_version" value="{{ target_version }}" placeholder="可选，如 2.14" maxlength="100"></label>
-    </div>
-    {% if error %}<p role="alert">{{ error }}</p>{% endif %}
-  </form>
+  </div>
+  <p class="muted">只查站内资料，不向外部网站发送需求。每轮结果最多临时保留 {{ round_minutes }} 分钟，供追加条件时复用。请勿填写隐私信息。</p>
+  {% if error %}<p class="notice error" role="alert">{{ error }}</p>{% endif %}
+  {% if error and continuing %}
+    <p>本轮未追加。请返回上一页核对新增条件，或开始新调研。</p>
+    {% if text %}<p class="gap">{{ text }}</p>{% endif %}
+  {% else %}
+    <form method="post" action="{% url 'auto_research' %}" class="panel question">
+      {% csrf_token %}
+      {% if auto.round.token %}
+        <input type="hidden" name="previous" value="{{ auto.round.token }}">
+        <div class="ask">
+          <input type="text" name="text" required maxlength="600" aria-label="新增需求" placeholder="例如，最好长期恢复附件">
+          <button class="primary">追加条件</button>
+        </div>
+        <p class="muted">只需填写新增条件，累计最多 8 项、600 字。可以补填软件或版本，替换原有限定请开始新调研。</p>
+      {% else %}
+        {% if continuing %}<p class="notice">本次结果无法继续追加。请返回上一页调整新增条件，或在下方输入完整需求重新调研。</p>{% endif %}
+        <div class="ask">
+          <input type="text" name="text" required maxlength="600" aria-label="自然语言需求" value="{% if not continuing %}{{ text }}{% endif %}" placeholder="例如，无需另装备份插件，最好长期恢复附件">
+          <button class="primary">开始调研</button>
+        </div>
+      {% endif %}
+      <div class="row tools">
+        <label>软件标识 <input name="candidate" value="{{ candidate }}" placeholder="可选，如 joplin" maxlength="100"{% if auto.round.token and candidate %} readonly{% endif %}></label>
+        <label>目标版本 <input name="target_version" value="{{ target_version }}" placeholder="可选，如 2.14" maxlength="100"{% if auto.round.token and target_version %} readonly{% endif %}></label>
+      </div>
+    </form>
+  {% endif %}
   {% if auto %}
-    <h2>需求拆解</h2>
+    <div class="row">
+      <h2>{% if continuing %}累计{% endif %}需求拆解</h2>
+      {% if auto.round and auto.report %}
+        <span class="muted">按候选、用法和条件计 · 复用 {{ auto.round.reused }} 项，{% if continuing %}重新{% endif %}评估 {{ auto.round.evaluated }} 项</span>
+      {% endif %}
+    </div>
     {% for item in auto.analysis.items %}
       <p><strong>{% if item.required %}必须{% else %}偏好{% endif %}</strong> · {{ item.phrase }} → {{ item.label|default:"需核对" }}</p>
     {% endfor %}

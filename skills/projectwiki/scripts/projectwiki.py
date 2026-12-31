@@ -154,7 +154,7 @@ def checkpoint(data, site):
     return value
 
 
-def read_checkpoint(path, site):
+def _read_record(path):
     try:
         if not path.is_file():
             raise ClientError("请指定上次调研结果的 JSON 文件。")
@@ -165,7 +165,11 @@ def read_checkpoint(path, site):
         data = json.loads(raw.decode("utf-8-sig"))
     except (OSError, ValueError, RecursionError) as exc:
         raise ClientError("无法读取调研记录，请检查路径与 UTF-8 JSON 格式。") from exc
-    return checkpoint(data, site)
+    return data
+
+
+def read_checkpoint(path, site):
+    return checkpoint(_read_record(path), site)
 
 
 def _valid_similar(rows, phrases):
@@ -252,7 +256,7 @@ def analyze(site, text, *, similar=False):
     return _analysis_response(data, text, similar=similar)
 
 
-def _analysis_response(data, text, *, similar=False):
+def _analysis_response(data, text, *, similar=False, prior=()):
     if not isinstance(data, dict):
         raise ClientError("需求分析响应格式无效，请手动核对。")
     expected = {"mode", "items", "warnings", "producers"}
@@ -276,7 +280,7 @@ def _analysis_response(data, text, *, similar=False):
             not isinstance(item, dict)
             or item.keys() != {"phrase", "required", "key", "label"}
             or not valid_text(item["phrase"])
-            or item["phrase"] not in text
+            or (text is not None and item not in prior and item["phrase"] not in text)
             or type(item["required"]) is not bool
             or not isinstance(item["key"], str)
         ):
@@ -327,25 +331,76 @@ def _research_response(data, site):
     return data
 
 
-def auto_research(site, text, candidate, target):
+def _round(data):
+    state = data.get("round") if isinstance(data, dict) else None
+    if (
+        not isinstance(state, dict)
+        or state.keys() != {"token", "candidate", "target_version", "reused", "evaluated"}
+        or not isinstance(state["token"], str)
+        or not re.fullmatch(r"(?:[A-Za-z0-9_-]{43})?", state["token"])
+        or (state["token"] and data.get("report") is None)
+        or not isinstance(state["candidate"], str)
+        or not re.fullmatch(r"[A-Za-z0-9_-]{0,100}", state["candidate"])
+        or (
+            state["target_version"] != ""
+            and (not state["candidate"] or not valid_text(state["target_version"], 100))
+        )
+        or any(type(state[k]) is not int or state[k] < 0 for k in ("reused", "evaluated"))
+    ):
+        raise ClientError("调研轮次无效，请从完整的同站记录续查。")
+    return state
+
+
+def auto_research(site, text, candidate, target, previous=None):
     """Make exactly one request, preserving the report with locally checked directions."""
     if not valid_text(text, 600):
         raise ClientError("请提供 1 至 600 字的公开需求。")
+    prior = ()
+    payload = {}
+    if previous is not None:
+        record = _read_record(previous)
+        state = _round(record)
+        old_candidate, old_version = state["candidate"], state["target_version"]
+        if (
+            not state["token"]
+            or (old_candidate and candidate and candidate != old_candidate)
+            or (old_version and target and target.strip() != old_version)
+        ):
+            raise ClientError("上轮不可续查或范围已改变，请重新开始。")
+        _auto_response(record, site, None, old_candidate, old_version)
+        prior = record["analysis"]["items"]
+        candidate = candidate or old_candidate
+        target = target or old_version
+        payload["previous"] = state["token"]
     if candidate and not re.fullmatch(r"[A-Za-z0-9_-]{1,100}", candidate):
         raise ClientError("请提供单个软件标识。")
     if target and (not candidate or not valid_text(target, 100)):
         raise ClientError("核对版本时请提供一个候选和有效版本。")
     target = target.strip()
-    payload = {"text": text, "candidate": candidate, "target_version": target}
+    payload.update(text=text, candidate=candidate, target_version=target)
     data = request(site, "auto-research", body=serialize(payload).encode("utf-8"))
+    return _auto_response(
+        data, site, text, candidate, target, prior, continuing=previous is not None
+    )
+
+
+def _auto_response(data, site, text, candidate, target, prior=(), *, continuing=False):
+    fields = {"mode", "analysis", "history", "report", "warnings"}
+    if "round" in data or continuing:
+        state = _round(data)
+        fields.add("round")
+        if state["candidate"] != candidate or state["target_version"] != target:
+            raise ClientError("本轮调研范围与请求不符。")
     if (
-        data.keys() != {"mode", "analysis", "history", "report", "warnings"}
+        data.keys() != fields
         or data["mode"] != "auto"
         or not isinstance(data["warnings"], list)
         or not all(valid_text(w) for w in data["warnings"])
     ):
         raise ClientError("自动调研响应格式无效。")
-    _analysis_response(data["analysis"], text)
+    items = _analysis_response(data["analysis"], text, prior=prior)["items"]
+    if sum(len(i["phrase"]) for i in items) > 600 or any(i not in items for i in prior):
+        raise ClientError("累计需求超长或上轮条件发生变化。")
     _history_response(data["history"], "all")
     if data["report"] is not None:
         report = _research_response(data["report"], site)
@@ -740,6 +795,9 @@ def parse_args(argv):
     auto.add_argument("text", help="1 至 600 字的公开需求")
     auto.add_argument("--candidate", default="", help="限定一个软件标识")
     auto.add_argument("--target-version", default="", help="指定候选的版本")
+    auto.add_argument(
+        "--previous", type=Path, help="同站上轮完整 auto JSON 文件，本次仅输入新增需求"
+    )
     lookup = commands.add_parser("history", help="匿名检索站内公开记录，仅显示线索")
     lookup.add_argument("q", help="1 至 240 字的公开检索词")
     lookup.add_argument("--kind", choices=("all", *HISTORY_KINDS), default="all")
@@ -798,7 +856,11 @@ def main(argv=None):
             )
         if args.action == "auto":
             print(
-                serialize(auto_research(args.site, args.text, args.candidate, args.target_version))
+                serialize(
+                    auto_research(
+                        args.site, args.text, args.candidate, args.target_version, args.previous
+                    )
+                )
             )
         elif args.action == "history":
             print(serialize(history(args.site, args.q, args.kind)))

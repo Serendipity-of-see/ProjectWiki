@@ -108,7 +108,7 @@ class AgentSession(Session):
         return ai_rules.validate(task, payload, result), producer
 
 
-def annotate(rules, feedback, evidence):
+def annotate(rules, feedback, evidence, *, memo=None):
     """Attach hints only after the search plan has been finalized."""
     if not feedback:
         return []
@@ -120,7 +120,15 @@ def annotate(rules, feedback, evidence):
         state, ids, result = _resolve("classify", rows)
         if state == "missing":
             try:
-                result = session.classify(source.text)
+                if memo is not None and rules is ai_rules:
+                    result = memo.compute(
+                        "classify",
+                        (source.entry_id,),
+                        (source.revision_id, source.text, ai_rules.ALGORITHM_VERSION),
+                        lambda source=source: session.classify(source.text),
+                    )
+                else:
+                    result = session.classify(source.text)
                 state = "offline"
             except ValueError:
                 state = "unresolved"

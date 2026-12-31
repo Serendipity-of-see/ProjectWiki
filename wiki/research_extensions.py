@@ -166,7 +166,7 @@ def _action(item, check, target):
     raise ValueError("Invalid research action")
 
 
-def assess(request, product, row, sources, target):
+def assess(request, product, row, sources, target, *, memo=None):
     """Never promote a historical verdict when the applicable evidence is missing."""
     checks = row["checks"]
     current = {s.entry_id: s for s in product.sources}
@@ -229,6 +229,12 @@ def assess(request, product, row, sources, target):
 
     for source in sources:
         source["applicability"] = scopes[source["entry_id"]]
+    provider = runtime.active(request).get("coverage")
+    kwargs = (
+        {"memo": memo.for_provider(provider)}
+        if memo is not None and getattr(provider, "ROUND_API", None) == 1
+        else {}
+    )
     advice = runtime.call(
         request,
         "coverage",
@@ -238,6 +244,7 @@ def assess(request, product, row, sources, target):
         target,
         row["path"],
         validate=validate,
+        **kwargs,
     )
     row["coverage"] = advice or []
     uncertain = not advice or any(

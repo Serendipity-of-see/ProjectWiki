@@ -31,6 +31,8 @@ class Pipeline:
         self._providers = {}
         self._cache = {}
         self._used = {}
+        self.round_memo = None
+        self.candidate_order = None
 
     def begin(self):
         """Reset response diagnostics while retaining computations for this snapshot."""
@@ -130,7 +132,10 @@ class Pipeline:
 
     def decisions(self, product: Product, requirements: tuple[Requirement, ...]):
         def judge(method):
-            decisions = method(product, requirements)
+            if self.round_memo is not None and getattr(method, "round_api", None) == 1:
+                decisions = method(product, requirements, memo=self.round_memo.for_provider(method))
+            else:
+                decisions = method(product, requirements)
             validate_decisions(product, requirements, decisions)
             return decisions
 
@@ -185,6 +190,11 @@ class Pipeline:
     def scores(self, q: str):
         query = normalize(q)
         if not query:
+            if self.candidate_order is not None:
+                return {
+                    slug: len(self.candidate_order) - i
+                    for i, slug in enumerate(self.candidate_order)
+                }
             return dict.fromkeys(self._ids, 1)
 
         def retrieve(method):

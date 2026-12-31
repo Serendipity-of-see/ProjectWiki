@@ -2,6 +2,17 @@
 
 ## 自动调研
 
+从 v0.21 起，可把上轮完整的 auto 输出保存为本地 UTF-8 JSON 文件，下一轮只输入新增需求。标记仅供同站续查，请勿公开。PowerShell 示例分两次保存，避免覆盖尚未读取的文件。
+
+~~~powershell
+$client = ".\skills\projectwiki\scripts\projectwiki.py"
+$site = "http://127.0.0.1:8001"
+python -X utf8 -B -S $client --site $site auto "无需另装备份插件" --candidate joplin --target-version 2.14 | Set-Content -Encoding utf8 round1.json
+python -X utf8 -B -S $client --site $site auto "最好长期恢复附件" --previous round1.json | Set-Content -Encoding utf8 round2.json
+~~~
+
+客户端核对 report.site、round 和已有条件，只发送新增文本、候选、版本及 round.token，不转发原报告。首次可不指定候选，后续可补充候选和版本。已指定的候选或版本不能更换。累计最多 8 个需求片段、合计 600 字。查看 round.reused 和 round.evaluated 了解复用与重新评估情况。上轮没有 report、缺少 round 或 token 为空时，请改用完整需求新查。旧站点的单次 auto 仍可使用。
+
 对已允许访问的站点执行以下命令。仅使用可公开的需求文字。
 
 ```powershell

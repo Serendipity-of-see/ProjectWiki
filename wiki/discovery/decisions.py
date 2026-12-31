@@ -80,6 +80,7 @@ def _path(
     groups: dict[tuple[str, str], ScopedClaims],
     *,
     strict: bool,
+    memo=None,
 ) -> Decision:
     supported = []
     for item in requirements:
@@ -93,9 +94,30 @@ def _path(
                 supported.append(versions)
     common = compatible_versions(supported)
 
+    def finding(item, version):
+        group = groups[path, item.key]
+
+        def compute():
+            return _check(product, path, item.key, group, version, strict=strict)
+
+        if memo is None:
+            return compute()
+        return memo.compute(
+            "finding",
+            (product.slug, path, item.key, version),
+            (
+                strict,
+                item,
+                group,
+                (path, item.key) in product.stale,
+                bool(product.new_sources) if not group else False,
+            ),
+            compute,
+        )
+
     def evaluate(version: str) -> Decision:
         checks = tuple(
-            _check(product, path, item.key, groups[path, item.key], version, strict=strict)
+            finding(item, version)
             if item.known
             else Finding(item.key, "unknown", "尚未识别此条件。")
             for item in requirements
@@ -110,25 +132,31 @@ def _path(
 
 
 def _decisions(
-    product: Product, requirements: tuple[Requirement, ...], *, strict: bool
+    product: Product, requirements: tuple[Requirement, ...], *, strict: bool, memo=None
 ) -> tuple[Decision, ...]:
     groups: dict[tuple[str, str], ScopedClaims] = defaultdict(list)
     for claim in product.claims:
         groups[claim.path, claim.condition].append((claim, claim.scope))
 
     return tuple(
-        _path(product, path, requirements, groups, strict=strict) for path, _ in product.paths
+        _path(product, path, requirements, groups, strict=strict, memo=memo)
+        for path, _ in product.paths
     )
 
 
-def decide(product: Product, requirements: tuple[Requirement, ...]) -> tuple[Decision, ...]:
+def decide(
+    product: Product, requirements: tuple[Requirement, ...], *, memo=None
+) -> tuple[Decision, ...]:
     """Accept supported judgments in a common path and compatible version."""
-    return _decisions(product, requirements, strict=False)
+    return _decisions(product, requirements, strict=False, memo=memo)
 
 
-def corroborated(product: Product, requirements: tuple[Requirement, ...]) -> tuple[Decision, ...]:
+def corroborated(
+    product: Product, requirements: tuple[Requirement, ...], *, memo=None
+) -> tuple[Decision, ...]:
     """Require two distinct original records per affirmative finding."""
-    return _decisions(product, requirements, strict=True)
+    return _decisions(product, requirements, strict=True, memo=memo)
 
 
 decide.api_version = corroborated.api_version = 1
+decide.round_api = corroborated.round_api = 1

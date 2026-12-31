@@ -28,6 +28,28 @@ class Terminal(io.StringIO):
 
 
 class SkillHttpTest(LiveServerTestCase):
+    def test_auto_continue_on_same_site(self):
+        self.token = Token.objects.create(user=account("agent")).key
+        with TemporaryDirectory() as folder, self.settings(LOCAL=Path(folder)):
+            populate(account("editor", "edit_analysis"), account("reviewer", "review_source"))
+            prior = Path(folder) / "round.json"
+            prior.write_text(
+                self.invoke(
+                    "auto", "无需另装备份插件", "--candidate", "joplin", "--target-version", "2.14"
+                ),
+                encoding="utf8",
+            )
+            result = json.loads(self.invoke("auto", "最好长期恢复附件", "--previous", prior))
+            self.assertEqual(result["round"]["reused"], 1)
+            self.assertEqual(len(result["analysis"]["items"]), 2)
+            page = self.client.post("/research/auto/", dict(text="按月保留", candidate="joplin"))
+            self.assertContains(page, "追加条件")
+            token = page.context["auto"]["round"]["token"]
+            next_page = self.client.post(
+                "/research/auto/", dict(text="最好长期恢复附件", previous=token)
+            )
+            self.assertContains(next_page, "复用 1 项")
+
     def test_auto_single_request_real_site_and_web_form(self):
         self.token = Token.objects.create(user=account("agent")).key
         with TemporaryDirectory() as folder, self.settings(LOCAL=Path(folder)):

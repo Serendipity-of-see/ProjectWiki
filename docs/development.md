@@ -1,4 +1,6 @@
-# ProjectWiki v0.20 开发说明
+# ProjectWiki v0.21 开发说明
+
+自动调研支持用 `previous` 追加条件，Skill 使用 `--previous` 读取同站完整结果。见[候选筛选与多轮调研](../53-候选筛选与多轮调研.md)。从 v0.20 升级无需迁移数据库或重建索引，重启站点即可。
 
 新增 `POST /api/v1/auto-research`、`/research/auto/`、Skill 的 `auto` 及维护命令 `research_gaps --text`。见[自动调研与按缺口补查](../52-自动调研与按缺口补查.md)。从 v0.19 升级只需重启服务，已有索引继续可用。
 

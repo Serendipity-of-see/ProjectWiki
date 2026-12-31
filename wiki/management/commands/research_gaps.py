@@ -31,7 +31,7 @@ def _current(options):
                 or not question.validated_data["target_version"]
             ):
                 raise CommandError("请指定软件标识和版本。")
-            auto = auto_research.run(request, **question.validated_data)
+            auto = auto_research.run(request, **question.validated_data, continuable=False)
         except (Http404, ValidationError) as exc:
             raise CommandError("请检查需求、软件标识、版本与已启用的调研插件。") from exc
         page = auto.pop("report")

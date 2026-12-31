@@ -1,8 +1,9 @@
 """Conservative pause advice for a single question, usage path and exact release."""
 
-from .discovery.types import Product
+from .discovery.types import Product, normalize
 
 PLUGIN_API = 1
+ROUND_API = 1
 FEEDBACK = {"feedback", "experience"}
 ISSUES = {"遇到问题", "放弃使用"}
 # A release can establish a narrow historical fact, never the experience of using it.
@@ -109,7 +110,7 @@ def _direction(product, check, target, path, sources, pending):
     return result("enough", "同版本、同用法已有否定判断和问题反馈，可暂缓重复查证。")
 
 
-def evaluate(product: Product, checks, target_version: str, path: str) -> list[dict]:
+def evaluate(product: Product, checks, target_version: str, path: str, *, memo=None) -> list[dict]:
     """Return advice in check order without changing eligibility or counting votes."""
     sources = {s.entry_id: s for s in product.sources}
     pending = [
@@ -117,4 +118,36 @@ def evaluate(product: Product, checks, target_version: str, path: str) -> list[d
         for s in product.sources
         if s.source_type in FEEDBACK and applicability(s.version, target_version) != "different"
     ]
-    return [_direction(product, check, target_version, path, sources, pending) for check in checks]
+
+    def assess(check):
+        def compute():
+            return _direction(product, check, target_version, path, sources, pending)
+
+        if memo is None:
+            return compute()
+        key = check["key"]
+        claims = [c for c in product.claims if c.path == path and c.condition == key]
+        term = memo.terms.get(key)
+        words = (
+            tuple(normalize(v) for v in (term.label, *term.aliases) if v.strip()) if term else ()
+        )
+        related = [
+            s
+            for s in pending
+            if {key, check.get("label")}.intersection(s.tags)
+            or any(word in normalize(f"{s.title} {s.text}") for word in words)
+        ]
+        dependencies = (
+            # A generic "new material" message may change for an unrelated condition.
+            {k: check.get(k) for k in ("key", "known", "label", "required", "claims", "verdict")},
+            claims,
+            related,
+            term,
+            (path, key) in product.stale,
+            target_version,
+            RELEASE_FACTS.get((product.slug, key)),
+            key in LONG_TERM_CONDITIONS,
+        )
+        return memo.compute("coverage", (product.slug, path, key), dependencies, compute)
+
+    return [assess(check) for check in checks]

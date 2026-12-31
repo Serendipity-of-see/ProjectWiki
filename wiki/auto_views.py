@@ -8,7 +8,8 @@ from rest_framework.exceptions import ValidationError
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 
-from . import auto_research
+from . import auto_research, research_rounds
+from .core_views import error_text
 
 
 def _run(request, data):
@@ -30,21 +31,26 @@ def auto_api(request):
 @require_http_methods(["GET", "POST"])
 def auto_form(request):
     auto_research.require_plugins(request)
-    context = {"nav": "research"}
+    context = {"nav": "research", "round_minutes": research_rounds.TTL // 60}
     if request.method == "POST":
         data = request.POST.copy()
         data.pop("csrfmiddlewaretoken", None)
         context.update(
+            continuing=bool(data.get("previous", "").strip()),
             text=data.get("text", "")[:600],
             candidate=data.get("candidate", "")[:100],
             target_version=data.get("target_version", "")[:100],
         )
         try:
             if request.FILES:
-                raise ValidationError()
-            context["auto"] = _run(request, data)
-        except ValidationError:
-            context["error"] = "请检查需求、软件标识及版本。指定版本时必须填写已收录的软件标识。"
+                raise ValidationError("自动调研不接受文件。")
+            result = _run(request, data)
+        except ValidationError as exc:
+            context["error"] = error_text(exc.detail)
+        else:
+            context["auto"] = result
+            if state := result.get("round"):
+                context.update(candidate=state["candidate"], target_version=state["target_version"])
     return render(
         request, "wiki/auto_research.html", context, status=400 if "error" in context else 200
     )

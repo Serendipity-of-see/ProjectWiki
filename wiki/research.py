@@ -213,7 +213,7 @@ def report(request, query, known, *, compact=False, review_hits=None):
             continue
         row, sources, picked = _candidate(request, item, product, grouped, known, compact)
         feedback.extend(picked)
-        research_extensions.assess(request, product, row, sources, target)
+        research_extensions.assess(request, product, row, sources, target, memo=pipeline.round_memo)
         if review_hits is not None and target:
             research_extensions.review_local(
                 request, product, row, target, pipeline.data.conditions, review_hits
@@ -226,7 +226,7 @@ def report(request, query, known, *, compact=False, review_hits=None):
     if rules := runtime.active(request).get("analysis"):
         from .agent_analysis import annotate
 
-        warnings.extend(annotate(rules, feedback, evidence))
+        warnings.extend(annotate(rules, feedback, evidence, memo=pipeline.round_memo))
     for option in runtime.resolve(request)[1]:
         if option["key"] in {"coverage", "community", "external"} and option["state"] == "加载失败":
             warnings.append(f"{option['slot'].title}不可用，请核对原始资料。")
