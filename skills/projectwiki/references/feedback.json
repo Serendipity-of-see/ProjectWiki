@@ -1,0 +1,15 @@
+{
+  "items": [
+    {
+      "kind": "source",
+      "software": "joplin",
+      "title": "工作政策引发迁移",
+      "text": "用户使用约一年后发现标签与收件箱难以管理，并称工作政策变化带来的个人同步顾虑是放弃使用的导火索。",
+      "url": "https://news.ycombinator.com/item?id=39394339",
+      "published_at": "2024-02-16",
+      "source_type": "feedback",
+      "tags": ["持续使用", "放弃使用", "遇到问题", "工作政策"],
+      "version": ""
+    }
+  ]
+}

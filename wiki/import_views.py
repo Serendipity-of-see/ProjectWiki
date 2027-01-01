@@ -15,9 +15,10 @@ from django.utils.module_loading import import_string
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_http_methods
 
-from . import children, collection, intake, runtime, scouting
+from . import children, collection, feedback_import, intake, runtime, scouting
 from .analysis import Session
 from .import_contract import checked
+from .inputs import source_identity
 
 logger = logging.getLogger(__name__)
 
@@ -96,7 +97,19 @@ def _preview(request, context, parent, adapter, discovery):
     posting = request.method == "POST"
     key = context["source"]
     try:
-        rows = checked(parent.load(adapter))
+        raw = parent.load(adapter)
+        if getattr(adapter, "RECORDS_ONLY", False):
+            context["records_only"] = True
+            if not discovery:
+                raise Http404
+            rows = checked(raw) if raw != [] else []
+            homes = intake.owners(True)
+            for row in rows:
+                if homes.get(source_identity(row["url"])) != {row["name"]}:
+                    raise ValueError("项目归属已改变，请重新采集。")
+                row["_records_only"] = True
+        else:
+            rows = checked(raw)
     except runtime.PROPAGATE:
         raise
     except Exception:
@@ -117,15 +130,23 @@ def _preview(request, context, parent, adapter, discovery):
                     if request.POST.get(f"label_{k}")
                 },
             )
-        except intake.IntakeError as exc:
+        except (intake.IntakeError, ValueError) as exc:
             messages.error(request, str(exc))
         else:
             messages.success(request, f"已提交 {count} 条原始资料，等待审核。")
             return redirect("mine")
-    items = intake.preview(rows, discovery=discovery, detect_updates=True)
+    try:
+        items = intake.preview(rows, discovery=discovery, detect_updates=True)
+    except ValueError:
+        return HttpResponse("项目归属已改变，请重新采集。", status=409)
     signals = _signals(rows)
     context["signals_failed"] = signals is None
     for item in items:
+        if context.get("records_only") and (label := feedback_import.cue(item["text"])):
+            item["signal"] = {
+                "label": label,
+                "reason": "仅据片段排序，请核对发言者、软件和上下文。",
+            }
         if item.get("thread"):
             item["signal"] = (signals or {}).get(item["url"])
     thread_url = request.GET.get("thread", "")
@@ -146,9 +167,11 @@ def _preview(request, context, parent, adapter, discovery):
         "blocked": "跳过",
     }
     mode = request.GET.get("filter", "all")
-    if any(i.get("thread") for i in items):
-        filters.update(threads="讨论原文", signals="使用线索")
-        counts["threads"] = sum(bool(i.get("thread")) for i in items)
+    if any(i.get("thread") for i in items) or context.get("records_only"):
+        if not context.get("records_only"):
+            filters.update(threads="讨论原文")
+            counts["threads"] = sum(bool(i.get("thread")) for i in items)
+        filters.update(signals="使用线索")
         counts["signals"] = sum(bool(i.get("signal")) for i in items)
     if mode not in filters:
         return HttpResponseBadRequest("无效的筛选条件。")

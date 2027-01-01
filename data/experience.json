@@ -1,0 +1,443 @@
+[
+  {
+    "name": "Aider-AI/aider",
+    "summary": "在终端中提供AI结对编程。",
+    "url": "https://github.com/Aider-AI/aider",
+    "tags": [
+      "AI 编程",
+      "终端",
+      "Python"
+    ],
+    "updated_at": "2027-01-01",
+    "records": [
+      {
+        "title": "改用另一种编程助手",
+        "text": "用户称改用搭配 Sonnet 4 的 Claude Code 后效率提高，因而停用 Aider。没有报告具体故障。",
+        "url": "https://news.ycombinator.com/item?id=44154020",
+        "published_at": "2025-06-01",
+        "source_type": "feedback",
+        "tags": [
+          "放弃使用",
+          "代码生成"
+        ],
+        "version": ""
+      },
+      {
+        "title": "转为直接对话",
+        "text": "用户称基本停用 Aider，改为直接与 GPT-4 对话，分步探索思路、构造小例子并集成到项目。",
+        "url": "https://news.ycombinator.com/item?id=39311147",
+        "published_at": "2024-02-09",
+        "source_type": "feedback",
+        "tags": [
+          "放弃使用",
+          "开发流程"
+        ],
+        "version": ""
+      }
+    ]
+  },
+  {
+    "name": "laurent22/joplin",
+    "summary": "支持跨设备同步的笔记应用。",
+    "url": "https://github.com/laurent22/joplin",
+    "tags": [
+      "笔记",
+      "同步",
+      "TypeScript"
+    ],
+    "updated_at": "2027-01-01",
+    "records": [
+      {
+        "title": "从其他笔记工具回迁",
+        "text": "用户试用 Obsidian 数周后回到 Joplin，重视分层笔记和输入片段匹配标签的能力。后续回访改变了选择。",
+        "url": "https://discourse.joplinapp.org/t/-/15390/1",
+        "published_at": "2021-03-07",
+        "source_type": "feedback",
+        "tags": [
+          "实际使用",
+          "标签检索"
+        ],
+        "version": ""
+      },
+      {
+        "title": "回迁后的选择改变",
+        "text": "同一发帖人后来再次转向 Obsidian，提到 Joplin 新设备同步慢和附件导出不便。后因工作流变化，两者都停用。",
+        "url": "https://discourse.joplinapp.org/t/-/15390/4",
+        "published_at": "2021-07-23",
+        "source_type": "feedback",
+        "tags": [
+          "放弃使用",
+          "后续回访",
+          "遇到问题",
+          "同步"
+        ],
+        "version": ""
+      },
+      {
+        "title": "Android误删后自动保存",
+        "text": "用户在安卓编辑大量文字时误删所选内容，随后自动保存，报告丢失该段文字并请求撤销功能。",
+        "url": "https://discourse.joplinapp.org/t/-/5170/1",
+        "published_at": "2020-01-14",
+        "source_type": "feedback",
+        "tags": [
+          "遇到问题",
+          "安卓"
+        ],
+        "version": ""
+      },
+      {
+        "title": "复查时发现已增加撤销按钮",
+        "text": "用户称误操作难以撤销和自动保存曾使其几乎停用。回访发现撤销和重做按钮已加入，仍希望可手动保存。",
+        "url": "https://discourse.joplinapp.org/t/-/5170/4",
+        "published_at": "2020-09-01",
+        "source_type": "feedback",
+        "tags": [
+          "遇到问题",
+          "后续回访",
+          "自动保存"
+        ],
+        "version": ""
+      },
+      {
+        "title": "笔记丢失后迁移",
+        "text": "用户称在遭遇包括笔记全部丢失在内的多项问题后停用 Joplin，转用 Obsidian。原帖未独立验证丢失原因。",
+        "url": "https://news.ycombinator.com/item?id=32714488",
+        "published_at": "2022-09-04",
+        "source_type": "feedback",
+        "tags": [
+          "放弃使用",
+          "遇到问题",
+          "数据丢失"
+        ],
+        "version": ""
+      },
+      {
+        "title": "重度使用数月后遇到同步问题",
+        "text": "用户称一些笔记即便手动触发也无法同步到 OneDrive，网页剪藏亦停止工作。其考虑停用，尚未说明已经弃用。",
+        "url": "https://news.ycombinator.com/item?id=27810997",
+        "published_at": "2021-07-12",
+        "source_type": "feedback",
+        "tags": [
+          "持续使用",
+          "遇到问题",
+          "OneDrive"
+        ],
+        "version": ""
+      },
+      {
+        "title": "为手机同步付费",
+        "text": "用户为同步至手机付费，记录个人清单、技术配置与难以脚本化的工作步骤。",
+        "url": "https://news.ycombinator.com/item?id=45439535",
+        "published_at": "2025-10-01",
+        "source_type": "feedback",
+        "tags": [
+          "实际使用",
+          "手机同步"
+        ],
+        "version": ""
+      },
+      {
+        "title": "工作政策引发迁移",
+        "text": "用户使用约一年后发现标签与收件箱难以管理，并称工作政策变化带来的个人同步顾虑是放弃使用的导火索。",
+        "url": "https://news.ycombinator.com/item?id=39394339",
+        "published_at": "2024-02-16",
+        "source_type": "feedback",
+        "tags": [
+          "持续使用",
+          "放弃使用",
+          "遇到问题",
+          "工作政策"
+        ],
+        "version": ""
+      },
+      {
+        "title": "日常笔记使用自建同步",
+        "text": "用户把 Joplin 作为日常笔记工具，配合自建 Nextcloud 同步效果良好，但不满意内存占用。",
+        "url": "https://news.ycombinator.com/item?id=27522181",
+        "published_at": "2021-06-15",
+        "source_type": "feedback",
+        "tags": [
+          "实际使用",
+          "遇到问题",
+          "Nextcloud"
+        ],
+        "version": ""
+      },
+      {
+        "title": "使用数月后仍缺少移动端功能",
+        "text": "用户称使用数月后感觉设置方便、运行可靠。当时 iOS 端缺少复制笔记等能力，但未妨碍其使用。",
+        "url": "https://news.ycombinator.com/item?id=18717087",
+        "published_at": "2018-12-19",
+        "source_type": "feedback",
+        "tags": [
+          "持续使用",
+          "遇到问题",
+          "iOS"
+        ],
+        "version": ""
+      }
+    ]
+  },
+  {
+    "name": "logseq/logseq",
+    "summary": "关注隐私的知识管理与协作平台。",
+    "url": "https://github.com/logseq/logseq",
+    "tags": [
+      "笔记",
+      "知识管理",
+      "Clojure"
+    ],
+    "updated_at": "2027-01-01",
+    "records": [
+      {
+        "title": "不适应块编辑",
+        "text": "用户使用约一年后表示非常不喜欢块编辑器，随后回到平面文件工作流，之后找到 Zettlr。",
+        "url": "https://news.ycombinator.com/item?id=41327176",
+        "published_at": "2024-08-23",
+        "source_type": "feedback",
+        "tags": [
+          "持续使用",
+          "放弃使用",
+          "编辑器"
+        ],
+        "version": ""
+      },
+      {
+        "title": "将每日笔记转为记忆卡片",
+        "text": "用户在每日笔记中创建内容块，把页面用作概念锚点，尤其看重通过插件创建和修改 Anki 卡片的便利性。",
+        "url": "https://news.ycombinator.com/item?id=36626222",
+        "published_at": "2023-07-07",
+        "source_type": "feedback",
+        "tags": [
+          "实际使用",
+          "Anki"
+        ],
+        "version": ""
+      },
+      {
+        "title": "在日记中组织知识",
+        "text": "用户偏好大纲式组织，主要在每日日志中保存内容，再通过链接到专门页面分类。",
+        "url": "https://news.ycombinator.com/item?id=43977688",
+        "published_at": "2025-05-13",
+        "source_type": "feedback",
+        "tags": [
+          "实际使用",
+          "日志"
+        ],
+        "version": ""
+      }
+    ]
+  },
+  {
+    "name": "syncthing/syncthing",
+    "summary": "持续同步文件的开源工具。",
+    "url": "https://github.com/syncthing/syncthing",
+    "tags": [
+      "文件同步与备份",
+      "文件同步",
+      "Go"
+    ],
+    "updated_at": "2027-01-01",
+    "records": [
+      {
+        "title": "多年同步数千个文件",
+        "text": "用户称多年持续同步数千个文件，体验良好。没有说明一次性批量修改上万个文件的效果。",
+        "url": "https://news.ycombinator.com/item?id=33847621",
+        "published_at": "2022-12-03",
+        "source_type": "feedback",
+        "tags": [
+          "持续使用",
+          "文件同步"
+        ],
+        "version": ""
+      },
+      {
+        "title": "跨系统并发编辑冲突",
+        "text": "用户用 Linux、Windows、安卓设备同步频繁变化的小型数据多年。多地同时修改时每周发生数次冲突，可保留版本等待处理。",
+        "url": "https://news.ycombinator.com/item?id=27930546",
+        "published_at": "2021-07-23",
+        "source_type": "feedback",
+        "tags": [
+          "持续使用",
+          "遇到问题",
+          "同步冲突"
+        ],
+        "version": ""
+      },
+      {
+        "title": "多设备密码库发生冲突",
+        "text": "用户使用数年，偶遇离线修改同一密码库导致冲突文件，借助 KeePassXC 的数据库合并功能处理。",
+        "url": "https://news.ycombinator.com/item?id=21960618",
+        "published_at": "2020-01-05",
+        "source_type": "feedback",
+        "tags": [
+          "持续使用",
+          "遇到问题",
+          "同步冲突"
+        ],
+        "version": ""
+      },
+      {
+        "title": "六台设备的冲突处理",
+        "text": "用户至少使用三年，在六台设备间同步约 7 GB 目录。冲突较少，通常手动核对，偶尔需要处理本地数据库问题。",
+        "url": "https://news.ycombinator.com/item?id=27951488",
+        "published_at": "2021-07-25",
+        "source_type": "feedback",
+        "tags": [
+          "持续使用",
+          "遇到问题",
+          "同步冲突"
+        ],
+        "version": ""
+      },
+      {
+        "title": "替代Dropbox",
+        "text": "用户使用超过三年，称已完全替代 Dropbox，尤其满意速度、稳定性和移动端功耗。",
+        "url": "https://news.ycombinator.com/item?id=27149884",
+        "published_at": "2021-05-14",
+        "source_type": "feedback",
+        "tags": [
+          "持续使用",
+          "迁移"
+        ],
+        "version": ""
+      },
+      {
+        "title": "常开节点辅助同步",
+        "text": "用户用常开的树莓派协助手机与电脑同步 KeePass 文件夹，使用一年多后仍满意。",
+        "url": "https://news.ycombinator.com/item?id=20985350",
+        "published_at": "2019-09-16",
+        "source_type": "feedback",
+        "tags": [
+          "持续使用",
+          "密码库"
+        ],
+        "version": ""
+      },
+      {
+        "title": "多设备配置目录同步",
+        "text": "用户约一年间在约八台设备同步 chezmoi 目录，并用中心虚拟机定时提交至 Gitea，减少手动提交操作。",
+        "url": "https://news.ycombinator.com/item?id=48937852",
+        "published_at": "2026-07-16",
+        "source_type": "feedback",
+        "tags": [
+          "持续使用",
+          "配置同步"
+        ],
+        "version": ""
+      }
+    ]
+  },
+  {
+    "name": "restic/restic",
+    "summary": "用于保存数据备份的工具。",
+    "url": "https://github.com/restic/restic",
+    "tags": [
+      "文件同步与备份",
+      "备份",
+      "Go"
+    ],
+    "updated_at": "2027-01-01",
+    "records": [
+      {
+        "title": "维护脚本的成本使用户暂停备份工具",
+        "text": "用户厌倦维护 Mac 上的定制脚本，停用 restic 近两年。后来发现 Backrest，推荐配合图形界面管理快照。",
+        "url": "https://news.ycombinator.com/item?id=41836874",
+        "published_at": "2024-10-14",
+        "source_type": "feedback",
+        "tags": [
+          "放弃使用",
+          "后续回访",
+          "脚本维护"
+        ],
+        "version": ""
+      },
+      {
+        "title": "多台服务器备份",
+        "text": "用户过去五年主要用 restic 备份约二十多台服务器和数台桌面电脑，称运行稳定，未遇到问题。",
+        "url": "https://news.ycombinator.com/item?id=44623860",
+        "published_at": "2025-07-20",
+        "source_type": "feedback",
+        "tags": [
+          "持续使用",
+          "服务器备份"
+        ],
+        "version": ""
+      },
+      {
+        "title": "个人与生产环境共同使用",
+        "text": "用户过去一年在个人设备与生产服务器上同时使用 restic，称整体满意。",
+        "url": "https://news.ycombinator.com/item?id=35586442",
+        "published_at": "2023-04-16",
+        "source_type": "feedback",
+        "tags": [
+          "持续使用",
+          "生产环境"
+        ],
+        "version": ""
+      },
+      {
+        "title": "使用云存储保存加密备份",
+        "text": "用户从 duplicity 转向 restic，至少四年通过 Backblaze 保存加密增量备份。",
+        "url": "https://news.ycombinator.com/item?id=29209665",
+        "published_at": "2021-11-13",
+        "source_type": "feedback",
+        "tags": [
+          "持续使用",
+          "增量备份"
+        ],
+        "version": ""
+      },
+      {
+        "title": "云端组合方案速度不足",
+        "text": "用户配合 restic、rclone 和 OneDrive 使用多年，认为方案可用但速度不快。没有定位具体瓶颈。",
+        "url": "https://news.ycombinator.com/item?id=41704444",
+        "published_at": "2024-10-01",
+        "source_type": "feedback",
+        "tags": [
+          "持续使用",
+          "遇到问题",
+          "OneDrive"
+        ],
+        "version": ""
+      },
+      {
+        "title": "因云端集成而迁入",
+        "text": "用户因与云备份服务的集成从 Borg 转向 restic，配合 Backblaze 使用两年后仍满意。",
+        "url": "https://news.ycombinator.com/item?id=29209848",
+        "published_at": "2021-11-13",
+        "source_type": "feedback",
+        "tags": [
+          "持续使用",
+          "云端备份"
+        ],
+        "version": ""
+      },
+      {
+        "title": "早期功能缺口促使转向Borg",
+        "text": "用户称多年前试用时缺少部分功能，随后采用 Borg。发帖时其初步观察认为两者差距已缩小。",
+        "url": "https://news.ycombinator.com/item?id=37536574",
+        "published_at": "2023-09-16",
+        "source_type": "feedback",
+        "tags": [
+          "放弃使用",
+          "功能缺口"
+        ],
+        "version": ""
+      },
+      {
+        "title": "低频恢复操作不够方便",
+        "text": "用户使用两年间只记得从快照恢复过一次数据，认为相较 ZFS，restic 快照回退操作没有那么方便。",
+        "url": "https://news.ycombinator.com/item?id=31549254",
+        "published_at": "2022-05-29",
+        "source_type": "feedback",
+        "tags": [
+          "持续使用",
+          "遇到问题",
+          "快照恢复"
+        ],
+        "version": ""
+      }
+    ]
+  }
+]

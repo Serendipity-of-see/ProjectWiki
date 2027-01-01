@@ -11,6 +11,7 @@
   </div>
   {% if failed %}<p role="alert">无法读取该来源快照，未提交任何资料。请更换来源或联系站点维护者检查快照。</p>{% endif %}
   {% if filters %}
+  {% if records_only %}<p class="notice">检索片段可能截断或引用他人。首次送审前请核对原帖并选择一手反馈标签。按项目资料发布后无法直接改为反馈。没有快照时请先运行 refresh_external。</p>{% endif %}
   {% if signals_failed %}<p role="alert">使用线索分析不可用，仍可核对原文。</p>{% endif %}
   {% if classification_failed %}<p role="alert">分类建议暂不可用，仍可手动核对。</p>{% endif %}
   {% if thread_url %}<p>当前讨论 · <a href="{{ thread_url }}" rel="noreferrer" target="_blank">打开主帖</a> · <a href="?source={{ source }}">返回全部资料</a></p>{% endif %}
@@ -24,6 +25,7 @@
     {% csrf_token %}<input type="hidden" name="source" value="{{ source }}">
     {% for item in page %}
     <article class="panel block" style="overflow-wrap:anywhere">
+      {% if records_only and item.signal %}<p class="notice">{{ item.signal.label }}线索 · {{ item.signal.reason }}</p>{% endif %}
       {% if item.thread %}
         <p><a href="?source={{ source }}&amp;thread={{ item.thread.url|urlencode }}">查看同一讨论</a> · {% if item.thread.kind == 'comment' %}评论{% elif item.thread.kind == 'reply' %}回复{% else %}主帖{% endif %} · {% if item.thread.role == 'participant' %}参与者{% elif item.thread.role == 'maintainer' %}项目关联账号{% elif item.thread.role == 'bot' %}自动账号{% else %}身份未知{% endif %}</p>
         {% if item.signal %}<p class="notice"><strong>{{ item.signal.label }}线索</strong> · {{ item.signal.reason }} {% for link in item.signal.related %}<a href="{{ link }}" target="_blank" rel="noreferrer">相关原文 {{ forloop.counter }}</a> {% endfor %}</p>{% endif %}

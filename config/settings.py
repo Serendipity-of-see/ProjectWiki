@@ -161,9 +161,13 @@ PROJECTWIKI_THREAD_RANKING = os.getenv("PROJECTWIKI_THREAD_RANKING", "wiki.threa
 PROJECTWIKI_THREAD_SIGNALS = os.getenv(
     "PROJECTWIKI_THREAD_SIGNALS", "wiki.thread_signals.summarize"
 )
+PROJECTWIKI_FEEDBACK_RANKING = "wiki.feedback_import.rank"
 PROJECTWIKI_EXTERNAL_SOURCES = {
     "github": "wiki.external_github",
     "catalog": "wiki.external_catalog",
+    "hn": "wiki.feedback_hn",
+    "forum": "wiki.feedback_forum",
+    "agent": "wiki.external_agent",
 }
 _ENABLED = {x.strip() for x in os.getenv("PROJECTWIKI_PLUGINS", ",".join(_BUILTINS)).split(",")}
 PROJECTWIKI_PLUGINS = {

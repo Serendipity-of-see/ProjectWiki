@@ -34,7 +34,8 @@ class Command(BaseCommand):
             if paths or username or register:
                 raise CommandError("演示预载不接受外部文件或其他写入选项。")
             paths = [
-                settings.BASE_DIR / "data" / name for name in ("starter.json", "community.json")
+                settings.BASE_DIR / "data" / name
+                for name in ("starter.json", "community.json", "experience.json")
             ]
             username = "editor"
         if register and not username:

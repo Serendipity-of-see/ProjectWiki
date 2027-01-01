@@ -32,6 +32,8 @@ def discover(q, products, *, adapters=None):
 
         adapters = children.active("external")
     for key, adapter in adapters.items():
+        if getattr(adapter, "RECORDS_ONLY", False):
+            continue
         try:
             rows = checked(load(adapter))
         except PROPAGATE:

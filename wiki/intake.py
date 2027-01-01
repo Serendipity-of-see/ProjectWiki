@@ -46,7 +46,12 @@ def _materials(rows, discovery, homes=None):
             "url": row["url"],
             "tags": [tag for tag in row.get("tags", []) if len(tag) <= 40][:20],
         }
-        for record in (overview, *row.get("records", [])):
+        records = row.get("records", [])
+        if row.get("_records_only") and (not software or software != row["name"]):
+            raise ValueError("来源快照对应的软件已变更，请重新采集。")
+        for record in records if row.get("_records_only") else (overview, *records):
+            if row.get("_records_only") and source_identity(record["url"]) in homes:
+                raise ValueError("资料链接与已登记的项目主页冲突。")
             # Explicit allowlist. An adapter cannot propose claims, revisions or private fields.
             item = {
                 "kind": "source",
@@ -133,7 +138,7 @@ def _compare(info, item, entry, rejected_content):
         return
     if (
         software
-        and info.get("thread")
+        and (info.get("thread") or info.get("records_only"))
         and item["source_type"] == "docs"
         and current.attributes.get("source_type") == "feedback"
     ):
@@ -192,8 +197,11 @@ def _compare(info, item, entry, rejected_content):
 def plan(rows, discovery, detect_updates, *, homes=None):
     items = []
     seen = set()
+    records_only = bool(rows) and all(row.get("_records_only") for row in rows)
     for key, item, thread in _materials(rows, discovery, homes):
         preview = {"software": "", "source_type": "core.source", "tags": [], **item, "key": key}
+        if records_only:
+            preview["records_only"] = True
         if thread:
             preview["thread"] = {k: thread[k] for k in ("url", "role", "kind")}
         adapter = legacy_adapter(discovery) if item.get("software") else None
@@ -230,8 +238,7 @@ def plan(rows, discovery, detect_updates, *, homes=None):
                 or (preview["status"] == "changed" and preview["source_type"] == "feedback")
             )
             and preview["software"]
-            and preview.get("thread")
-            and preview["thread"]["role"] == "participant"
+            and (records_only or preview.get("thread", {}).get("role") == "participant")
             and preview["source_type"] in ("docs", "feedback")
         ):
             preview["feedback_options"] = FEEDBACK_LABELS
