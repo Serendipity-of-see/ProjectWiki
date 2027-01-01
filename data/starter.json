@@ -1,0 +1,744 @@
+[
+  {
+    "name": "anomalyco/opencode",
+    "summary": "开源编程智能体，用于辅助代码开发。",
+    "url": "https://github.com/anomalyco/opencode",
+    "tags": [
+      "AI 编程",
+      "智能体",
+      "Rust"
+    ],
+    "updated_at": "2027-01-01",
+    "records": []
+  },
+  {
+    "name": "anthropics/claude-code",
+    "summary": "Claude Code 在终端中辅助理解和修改代码。",
+    "url": "https://github.com/anthropics/claude-code",
+    "tags": [
+      "AI 编程",
+      "终端",
+      "TypeScript"
+    ],
+    "updated_at": "2027-01-01",
+    "records": []
+  },
+  {
+    "name": "openai/codex",
+    "summary": "在终端运行的编程智能体。",
+    "url": "https://github.com/openai/codex",
+    "tags": [
+      "AI 编程",
+      "终端",
+      "Rust"
+    ],
+    "updated_at": "2027-01-01",
+    "records": []
+  },
+  {
+    "name": "earendil-works/pi",
+    "summary": "提供统一模型接口、智能体循环和命令行编程工具。",
+    "url": "https://github.com/earendil-works/pi",
+    "tags": [
+      "AI 编程",
+      "开发工具包",
+      "TypeScript"
+    ],
+    "updated_at": "2027-01-01",
+    "records": []
+  },
+  {
+    "name": "thedotmack/claude-mem",
+    "summary": "为智能体跨会话保留上下文。",
+    "url": "https://github.com/thedotmack/claude-mem",
+    "tags": [
+      "AI 编程",
+      "记忆",
+      "TypeScript"
+    ],
+    "updated_at": "2027-01-01",
+    "records": []
+  },
+  {
+    "name": "shareAI-lab/learn-claude-code",
+    "summary": "以小型编程智能体框架演示智能体的构建过程。",
+    "url": "https://github.com/shareAI-lab/learn-claude-code",
+    "tags": [
+      "AI 编程",
+      "教程",
+      "Python"
+    ],
+    "updated_at": "2027-01-01",
+    "records": []
+  },
+  {
+    "name": "cline/cline",
+    "summary": "提供开发工具包、编辑器扩展和命令行形态的编程助手。",
+    "url": "https://github.com/cline/cline",
+    "tags": [
+      "AI 编程",
+      "IDE",
+      "TypeScript"
+    ],
+    "updated_at": "2027-01-01",
+    "records": []
+  },
+  {
+    "name": "ChromeDevTools/chrome-devtools-mcp",
+    "summary": "让编程智能体通过MCP使用Chrome开发者工具。",
+    "url": "https://github.com/ChromeDevTools/chrome-devtools-mcp",
+    "tags": [
+      "AI 编程",
+      "MCP",
+      "TypeScript"
+    ],
+    "updated_at": "2027-01-01",
+    "records": []
+  },
+  {
+    "name": "alibaba/open-code-review",
+    "summary": "采用混合架构的代码审查工具。",
+    "url": "https://github.com/alibaba/open-code-review",
+    "tags": [
+      "AI 编程",
+      "代码审查",
+      "Go"
+    ],
+    "updated_at": "2027-01-01",
+    "records": []
+  },
+  {
+    "name": "aaif-goose/goose",
+    "summary": "可扩展的智能体，支持在生成建议之外执行开发操作。",
+    "url": "https://github.com/aaif-goose/goose",
+    "tags": [
+      "AI 编程",
+      "智能体",
+      "Rust"
+    ],
+    "updated_at": "2027-01-01",
+    "records": []
+  },
+  {
+    "name": "Aider-AI/aider",
+    "summary": "在终端中提供AI结对编程。",
+    "url": "https://github.com/Aider-AI/aider",
+    "tags": [
+      "AI 编程",
+      "终端",
+      "Python"
+    ],
+    "updated_at": "2027-01-01",
+    "records": []
+  },
+  {
+    "name": "google-gemini/gemini-cli",
+    "summary": "通过终端使用Gemini智能体。",
+    "url": "https://github.com/google-gemini/gemini-cli",
+    "tags": [
+      "AI 编程",
+      "终端",
+      "TypeScript"
+    ],
+    "updated_at": "2027-01-01",
+    "records": []
+  },
+  {
+    "name": "continuedev/continue",
+    "summary": "面向软件开发的开源编程智能体。",
+    "url": "https://github.com/continuedev/continue",
+    "tags": [
+      "AI 编程",
+      "智能体",
+      "TypeScript"
+    ],
+    "updated_at": "2027-01-01",
+    "records": []
+  },
+  {
+    "name": "OpenHands/OpenHands",
+    "summary": "面向软件开发任务的AI工具。",
+    "url": "https://github.com/OpenHands/OpenHands",
+    "tags": [
+      "AI 编程",
+      "智能体",
+      "TypeScript"
+    ],
+    "updated_at": "2027-01-01",
+    "records": []
+  },
+  {
+    "name": "QwenLM/qwen-code",
+    "summary": "支持终端和编辑器等入口的多模型编程智能体。",
+    "url": "https://github.com/QwenLM/qwen-code",
+    "tags": [
+      "AI 编程",
+      "IDE",
+      "TypeScript"
+    ],
+    "updated_at": "2027-01-01",
+    "records": []
+  },
+  {
+    "name": "trycua/cua",
+    "summary": "为计算机操作智能体提供驱动和跨系统沙箱。",
+    "url": "https://github.com/trycua/cua",
+    "tags": [
+      "桌面与浏览器自动化",
+      "Computer Use",
+      "Rust"
+    ],
+    "updated_at": "2027-01-01",
+    "records": []
+  },
+  {
+    "name": "vercel-labs/agent-desktop",
+    "summary": "为智能体提供操作计算机的命令行工具。",
+    "url": "https://github.com/vercel-labs/agent-desktop",
+    "tags": [
+      "桌面与浏览器自动化",
+      "Computer Use",
+      "Rust"
+    ],
+    "updated_at": "2027-01-01",
+    "records": []
+  },
+  {
+    "name": "screenpipe/screenpipe",
+    "summary": "在本地持续记录计算机操作，辅助识别重复工作。",
+    "url": "https://github.com/screenpipe/screenpipe",
+    "tags": [
+      "桌面与浏览器自动化",
+      "屏幕记录",
+      "Rust"
+    ],
+    "updated_at": "2027-01-01",
+    "records": []
+  },
+  {
+    "name": "NVIDIA/NOCA",
+    "summary": "计算机操作智能体及命令行工具。",
+    "url": "https://github.com/NVIDIA/NOCA",
+    "tags": [
+      "桌面与浏览器自动化",
+      "Computer Use",
+      "Python"
+    ],
+    "updated_at": "2027-01-01",
+    "records": []
+  },
+  {
+    "name": "simular-ai/Agent-S",
+    "summary": "用于执行计算机操作的智能体项目。",
+    "url": "https://github.com/simular-ai/Agent-S",
+    "tags": [
+      "桌面与浏览器自动化",
+      "Computer Use",
+      "Swift"
+    ],
+    "updated_at": "2027-01-01",
+    "records": []
+  },
+  {
+    "name": "CursorTouch/Windows-MCP",
+    "summary": "让智能体通过MCP在Windows上操作计算机。",
+    "url": "https://github.com/CursorTouch/Windows-MCP",
+    "tags": [
+      "桌面与浏览器自动化",
+      "Windows",
+      "MCP",
+      "Python"
+    ],
+    "updated_at": "2027-01-01",
+    "records": []
+  },
+  {
+    "name": "go-vgo/robotgo",
+    "summary": "用Go提供跨平台图形界面自动化能力。",
+    "url": "https://github.com/go-vgo/robotgo",
+    "tags": [
+      "桌面与浏览器自动化",
+      "RPA",
+      "Go"
+    ],
+    "updated_at": "2026-12-31",
+    "records": []
+  },
+  {
+    "name": "OthersideAI/self-operating-computer",
+    "summary": "通过AI操作计算机的智能体框架。",
+    "url": "https://github.com/OthersideAI/self-operating-computer",
+    "tags": [
+      "桌面与浏览器自动化",
+      "Computer Use",
+      "Python"
+    ],
+    "updated_at": "2026-12-31",
+    "records": []
+  },
+  {
+    "name": "microsoft/fara",
+    "summary": "以计算机操作为任务的模型系列。",
+    "url": "https://github.com/microsoft/fara",
+    "tags": [
+      "桌面与浏览器自动化",
+      "Computer Use",
+      "模型",
+      "Python"
+    ],
+    "updated_at": "2026-12-31",
+    "records": []
+  },
+  {
+    "name": "e2b-dev/open-computer-use",
+    "summary": "将开源语言模型与E2B桌面环境结合的计算机操作项目。",
+    "url": "https://github.com/e2b-dev/open-computer-use",
+    "tags": [
+      "桌面与浏览器自动化",
+      "Computer Use",
+      "Python"
+    ],
+    "updated_at": "2026-12-31",
+    "records": []
+  },
+  {
+    "name": "openai/openai-cua-sample-app",
+    "summary": "展示计算机操作智能体如何接入应用的示例。",
+    "url": "https://github.com/openai/openai-cua-sample-app",
+    "tags": [
+      "桌面与浏览器自动化",
+      "Computer Use",
+      "示例",
+      "TypeScript"
+    ],
+    "updated_at": "2027-01-01",
+    "records": []
+  },
+  {
+    "name": "MiG-NJU/MiniSkydive",
+    "summary": "探索面向实时计算机操作的全双工智能体，实际交互效果待核实。",
+    "url": "https://github.com/MiG-NJU/MiniSkydive",
+    "tags": [
+      "桌面与浏览器自动化",
+      "Computer Use",
+      "Skydive",
+      "Python"
+    ],
+    "updated_at": "2027-01-01",
+    "records": []
+  },
+  {
+    "name": "browser-use/browser-use",
+    "summary": "面向AI智能体的浏览器基础设施。",
+    "url": "https://github.com/browser-use/browser-use",
+    "tags": [
+      "桌面与浏览器自动化",
+      "浏览器",
+      "Python"
+    ],
+    "updated_at": "2027-01-01",
+    "records": []
+  },
+  {
+    "name": "microsoft/playwright",
+    "summary": "使用统一接口测试Chromium、Firefox和WebKit。",
+    "url": "https://github.com/microsoft/playwright",
+    "tags": [
+      "桌面与浏览器自动化",
+      "浏览器",
+      "测试",
+      "TypeScript"
+    ],
+    "updated_at": "2027-01-01",
+    "records": []
+  },
+  {
+    "name": "SeleniumHQ/selenium",
+    "summary": "浏览器自动化框架及配套工具。",
+    "url": "https://github.com/SeleniumHQ/selenium",
+    "tags": [
+      "桌面与浏览器自动化",
+      "浏览器",
+      "Java"
+    ],
+    "updated_at": "2027-01-01",
+    "records": []
+  },
+  {
+    "name": "vercel-labs/agent-browser",
+    "summary": "为智能体提供浏览器自动化命令行工具。",
+    "url": "https://github.com/vercel-labs/agent-browser",
+    "tags": [
+      "桌面与浏览器自动化",
+      "浏览器",
+      "Rust"
+    ],
+    "updated_at": "2027-01-01",
+    "records": []
+  },
+  {
+    "name": "usememos/memos",
+    "summary": "面向日常想法记录的自托管笔记应用。",
+    "url": "https://github.com/usememos/memos",
+    "tags": [
+      "笔记",
+      "自托管",
+      "Go"
+    ],
+    "updated_at": "2027-01-01",
+    "records": []
+  },
+  {
+    "name": "laurent22/joplin",
+    "summary": "支持跨设备同步的笔记应用。",
+    "url": "https://github.com/laurent22/joplin",
+    "tags": [
+      "笔记",
+      "同步",
+      "TypeScript"
+    ],
+    "updated_at": "2027-01-01",
+    "records": []
+  },
+  {
+    "name": "streetwriters/notesnook",
+    "summary": "采用端到端加密的笔记应用。",
+    "url": "https://github.com/streetwriters/notesnook",
+    "tags": [
+      "笔记",
+      "加密",
+      "TypeScript"
+    ],
+    "updated_at": "2027-01-01",
+    "records": []
+  },
+  {
+    "name": "vnotex/vnote",
+    "summary": "支持Markdown及思维导图的笔记平台。",
+    "url": "https://github.com/vnotex/vnote",
+    "tags": [
+      "笔记",
+      "Markdown",
+      "C++"
+    ],
+    "updated_at": "2027-01-01",
+    "records": []
+  },
+  {
+    "name": "xwmx/nb",
+    "summary": "通过命令行及本地网页管理纯文本笔记、书签和归档。",
+    "url": "https://github.com/xwmx/nb",
+    "tags": [
+      "笔记",
+      "终端",
+      "Shell"
+    ],
+    "updated_at": "2027-01-01",
+    "records": []
+  },
+  {
+    "name": "glushchenko/fsnotes",
+    "summary": "面向Mac和iPhone的Markdown笔记应用。",
+    "url": "https://github.com/glushchenko/fsnotes",
+    "tags": [
+      "笔记",
+      "Markdown",
+      "Swift"
+    ],
+    "updated_at": "2026-12-30",
+    "records": []
+  },
+  {
+    "name": "nuttyartist/notes",
+    "summary": "使用C++编写的笔记应用。",
+    "url": "https://github.com/nuttyartist/notes",
+    "tags": [
+      "笔记",
+      "桌面",
+      "C++"
+    ],
+    "updated_at": "2027-01-01",
+    "records": []
+  },
+  {
+    "name": "GitJournal/GitJournal",
+    "summary": "结合Git的移动端笔记应用。",
+    "url": "https://github.com/GitJournal/GitJournal",
+    "tags": [
+      "笔记",
+      "Git",
+      "Dart"
+    ],
+    "updated_at": "2026-12-30",
+    "records": []
+  },
+  {
+    "name": "dullage/flatnotes",
+    "summary": "以文件夹内的Markdown文件保存笔记，无需数据库。",
+    "url": "https://github.com/dullage/flatnotes",
+    "tags": [
+      "笔记",
+      "自托管",
+      "Markdown",
+      "Vue"
+    ],
+    "updated_at": "2027-01-01",
+    "records": []
+  },
+  {
+    "name": "zk-org/zk",
+    "summary": "辅助整理纯文本笔记。",
+    "url": "https://github.com/zk-org/zk",
+    "tags": [
+      "笔记",
+      "纯文本",
+      "Go"
+    ],
+    "updated_at": "2027-01-01",
+    "records": []
+  },
+  {
+    "name": "orgzly/orgzly-android",
+    "summary": "使用大纲管理笔记和待办事项。",
+    "url": "https://github.com/orgzly/orgzly-android",
+    "tags": [
+      "笔记",
+      "Android",
+      "大纲",
+      "Kotlin"
+    ],
+    "updated_at": "2026-12-28",
+    "records": []
+  },
+  {
+    "name": "batnoter/batnoter",
+    "summary": "可自托管的Markdown网页笔记应用。",
+    "url": "https://github.com/batnoter/batnoter",
+    "tags": [
+      "笔记",
+      "自托管",
+      "Markdown",
+      "TypeScript"
+    ],
+    "updated_at": "2026-12-31",
+    "records": []
+  },
+  {
+    "name": "LinwoodDev/Butterfly",
+    "summary": "跨平台笔记应用。",
+    "url": "https://github.com/LinwoodDev/Butterfly",
+    "tags": [
+      "笔记",
+      "跨平台",
+      "Dart"
+    ],
+    "updated_at": "2027-01-01",
+    "records": []
+  },
+  {
+    "name": "logseq/logseq",
+    "summary": "关注隐私的知识管理与协作平台。",
+    "url": "https://github.com/logseq/logseq",
+    "tags": [
+      "笔记",
+      "知识管理",
+      "Clojure"
+    ],
+    "updated_at": "2027-01-01",
+    "records": []
+  },
+  {
+    "name": "syncthing/syncthing",
+    "summary": "持续同步文件的开源工具。",
+    "url": "https://github.com/syncthing/syncthing",
+    "tags": [
+      "文件同步与备份",
+      "文件同步",
+      "Go"
+    ],
+    "updated_at": "2027-01-01",
+    "records": []
+  },
+  {
+    "name": "rclone/rclone",
+    "summary": "面向多种云存储服务的文件同步工具。",
+    "url": "https://github.com/rclone/rclone",
+    "tags": [
+      "文件同步与备份",
+      "云存储",
+      "Go"
+    ],
+    "updated_at": "2027-01-01",
+    "records": []
+  },
+  {
+    "name": "haiwen/seafile",
+    "summary": "文件同步、共享和组织平台。",
+    "url": "https://github.com/haiwen/seafile",
+    "tags": [
+      "文件同步与备份",
+      "文件同步",
+      "C"
+    ],
+    "updated_at": "2027-01-01",
+    "records": []
+  },
+  {
+    "name": "restic/restic",
+    "summary": "用于保存数据备份的工具。",
+    "url": "https://github.com/restic/restic",
+    "tags": [
+      "文件同步与备份",
+      "备份",
+      "Go"
+    ],
+    "updated_at": "2027-01-01",
+    "records": []
+  },
+  {
+    "name": "duplicati/duplicati",
+    "summary": "将加密备份保存到云端。",
+    "url": "https://github.com/duplicati/duplicati",
+    "tags": [
+      "文件同步与备份",
+      "云备份",
+      "C#"
+    ],
+    "updated_at": "2027-01-01",
+    "records": []
+  },
+  {
+    "name": "lra/mackup",
+    "summary": "备份和同步应用程序设置。",
+    "url": "https://github.com/lra/mackup",
+    "tags": [
+      "文件同步与备份",
+      "配置同步",
+      "Python"
+    ],
+    "updated_at": "2027-01-01",
+    "records": []
+  },
+  {
+    "name": "kopia/kopia",
+    "summary": "支持Windows、macOS及Linux的增量备份工具。",
+    "url": "https://github.com/kopia/kopia",
+    "tags": [
+      "文件同步与备份",
+      "增量备份",
+      "Go"
+    ],
+    "updated_at": "2027-01-01",
+    "records": []
+  },
+  {
+    "name": "borgbackup/borg",
+    "summary": "支持去重、压缩和加密的归档工具。",
+    "url": "https://github.com/borgbackup/borg",
+    "tags": [
+      "文件同步与备份",
+      "去重",
+      "Python"
+    ],
+    "updated_at": "2027-01-01",
+    "records": []
+  },
+  {
+    "name": "velero-io/velero",
+    "summary": "备份和迁移Kubernetes应用与持久卷。",
+    "url": "https://github.com/velero-io/velero",
+    "tags": [
+      "文件同步与备份",
+      "Kubernetes",
+      "Go"
+    ],
+    "updated_at": "2027-01-01",
+    "records": []
+  },
+  {
+    "name": "garethgeorge/backrest",
+    "summary": "为restic提供网页管理界面及备份编排。",
+    "url": "https://github.com/garethgeorge/backrest",
+    "tags": [
+      "文件同步与备份",
+      "备份",
+      "restic",
+      "Go"
+    ],
+    "updated_at": "2027-01-01",
+    "records": []
+  },
+  {
+    "name": "bup/bup",
+    "summary": "使用Git打包文件格式实现增量备份。",
+    "url": "https://github.com/bup/bup",
+    "tags": [
+      "文件同步与备份",
+      "增量备份",
+      "Python"
+    ],
+    "updated_at": "2027-01-01",
+    "records": []
+  },
+  {
+    "name": "gilbertchen/duplicacy",
+    "summary": "面向云端存储的备份工具。",
+    "url": "https://github.com/gilbertchen/duplicacy",
+    "tags": [
+      "文件同步与备份",
+      "云备份",
+      "Go"
+    ],
+    "updated_at": "2027-01-01",
+    "records": []
+  },
+  {
+    "name": "RsyncProject/rsync",
+    "summary": "增量传输文件的工具。",
+    "url": "https://github.com/RsyncProject/rsync",
+    "tags": [
+      "文件同步与备份",
+      "文件同步",
+      "C"
+    ],
+    "updated_at": "2027-01-01",
+    "records": []
+  },
+  {
+    "name": "hbons/SparkleShare",
+    "summary": "通过Git仓库同步文件以进行协作。",
+    "url": "https://github.com/hbons/SparkleShare",
+    "tags": [
+      "文件同步与备份",
+      "文件同步",
+      "Git",
+      "C#"
+    ],
+    "updated_at": "2026-12-31",
+    "records": []
+  },
+  {
+    "name": "pgbackrest/pgbackrest",
+    "summary": "面向PostgreSQL的备份和恢复工具。",
+    "url": "https://github.com/pgbackrest/pgbackrest",
+    "tags": [
+      "文件同步与备份",
+      "数据库",
+      "C"
+    ],
+    "updated_at": "2026-12-31",
+    "records": []
+  },
+  {
+    "name": "linuxmint/timeshift",
+    "summary": "通过文件系统快照恢复Linux系统。",
+    "url": "https://github.com/linuxmint/timeshift",
+    "tags": [
+      "文件同步与备份",
+      "快照",
+      "Vala"
+    ],
+    "updated_at": "2027-01-01",
+    "records": []
+  }
+]

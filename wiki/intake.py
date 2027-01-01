@@ -23,7 +23,7 @@ class IntakeError(Exception):
 FEEDBACK_LABELS = ("实际使用", "持续使用", "放弃使用", "后续回访", "遇到问题")
 
 
-def _owners(discovery):
+def owners(discovery):
     homes = defaultdict(set)
     if legacy_adapter(discovery):
         for slug, url in Software.objects.exclude(homepage="").values_list("slug", "homepage"):
@@ -32,12 +32,13 @@ def _owners(discovery):
     return homes
 
 
-def _materials(rows, discovery):
-    homes = _owners(discovery)
+def _materials(rows, discovery, homes=None):
+    if homes is None:
+        homes = owners(discovery)
     for row in rows:
         home = source_identity(row["url"])
-        owners = homes.get(home, set())
-        software = next(iter(owners)) if len(owners) == 1 else ""
+        matches = homes.get(home, set())
+        software = next(iter(matches)) if len(matches) == 1 else ""
         # A repository snapshot date does not tell us when its introduction was published.
         overview = {
             "title": row["name"],
@@ -188,10 +189,10 @@ def _compare(info, item, entry, rejected_content):
     )
 
 
-def _plan(rows, discovery, detect_updates):
+def plan(rows, discovery, detect_updates, *, homes=None):
     items = []
     seen = set()
-    for key, item, thread in _materials(rows, discovery):
+    for key, item, thread in _materials(rows, discovery, homes):
         preview = {"software": "", "source_type": "core.source", "tags": [], **item, "key": key}
         if thread:
             preview["thread"] = {k: thread[k] for k in ("url", "role", "kind")}
@@ -239,7 +240,7 @@ def _plan(rows, discovery, detect_updates):
 
 def preview(rows, discovery=True, *, detect_updates=False):
     """Read-only. No user-provided entry IDs, revisions or payloads are accepted at POST."""
-    return [info for info, _ in _plan(rows, discovery, detect_updates)]
+    return [info for info, _ in plan(rows, discovery, detect_updates)]
 
 
 def submit(user, rows, keys, discovery=True, *, detect_updates=False, labels=None):
@@ -258,7 +259,7 @@ def submit(user, rows, keys, discovery=True, *, detect_updates=False, labels=Non
     try:
         with transaction.atomic():
             available = {}
-            for info, item in _plan(rows, discovery, detect_updates):
+            for info, item in plan(rows, discovery, detect_updates):
                 key = info["key"]
                 if key not in keys or info["status"] not in {"new", "changed"}:
                     continue

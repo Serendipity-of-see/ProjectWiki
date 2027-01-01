@@ -46,6 +46,12 @@ def validate_discovery(project, query):
     validate(project, query)
 
 
+def search_projects(query, limit):
+    from .repo_search import search
+
+    return search(query, limit)
+
+
 def discover_threads(project, query, *, discussions=False):
     from .github_search import search
 
