@@ -1,4 +1,6 @@
-# ProjectWiki v0.26 开发说明
+# ProjectWiki v0.27 开发说明
+
+从 v0.26 更新后重启服务，无需迁移，也无需重建索引。见[观点摘录与功能评价](../59-观点摘录与功能评价.md)。默认新增「功能评价」插件，可在插件管理停用或按下方说明替换；详情页的反馈原文、分组和审核记录不依赖它。
 
 从 v0.25 更新后重启服务，无需迁移。见[多社区反馈与 Agent 导入](../58-多社区反馈与Agent导入.md)。可重新执行演示预载和索引同步，已有条目不会重复创建。
 
@@ -44,7 +46,7 @@ try {
 }
 ```
 
-- 默认清单为 `discovery,grouping,research,community,coverage,external,workspace`。部署者用 `PROJECTWIKI_PLUGINS` 选择子集。空清单不加载这七个提供者。未配置时使用全部预装插件。
+- 默认清单为 `discovery,grouping,opinions,research,community,coverage,analysis,indexes,external,workspace`。部署者用 `PROJECTWIKI_PLUGINS` 选择子集。空清单不加载这些提供者。未配置时使用全部预装插件。
 - [需求调研](../39-需求调研与证据复用.md)依赖支持 `METHOD_API = 1` 的发现插件。调研页默认用 `needs`，个人算法和站点自定义算法优先。关闭反馈分组时保留原始资料。通过 `PROJECTWIKI_RESEARCH_PROVIDER` 更换 [讨论聚合实现](../wiki/field_notes.py)。
 - [runtime](../wiki/runtime.py) 先取站点清单和已签名的浏览器选择，再按依赖顺序加载模块。按请求调用，记录失败，缺少发现能力时跳过分组。访客只可提交可选标识。浏览器 Cookie 按主机共享，切换端口不能隔离个人偏好。独立演示请使用不同浏览器配置文件。
 - [basic](../wiki/basic.py) 读取基本记录，不依赖选型、分组或工作区模块。无插件仍可从 `/entries/` 阅读、在 `/entries/new/` 投稿、在 `/review/` 核验，`/entries/export/?q=Joplin` 导出当前匹配项。导出分批读库，最终 JSON 仍在内存中组成，首版面向小型词条库。
@@ -67,6 +69,14 @@ try {
 | `POST /imports/sources/` | 管理者传 source、action（set、pause、resume、clear），set 用 targets 每行一个目标。自动发现使用 scout_save、scout_pause、scout_resume、scout_clear，保存传 project、query、limit 和可选 discussions=on |
 | `POST /imports/` | 传 source 和 1 至 10 个 selected 指纹。支持反馈标注的资料可选传 label_指纹，限页面列出的标签。服务器复查内容和归属。成功跳转贡献回执，选择失效返回 409，未启用的来源返回 404，快照损坏返回 503 |
 
+## 功能评价插件
+
+[第 59 篇](../59-观点摘录与功能评价.md)说明页面口径与示例。默认提供者 [wiki.opinion_groups](../wiki/opinion_groups.py) 声明 `PLUGIN_API = 1`，方法 `summarize(feedback)` 接收当前公开、非模拟的 `feedback` / `experience` 原始修订（冻结的 [Source](../wiki/discovery/types.py) 元组）。[wiki.opinion_rules](../wiki/opinion_rules.py) 只做离线规则摘录，不访问网络或模型。结果每次请求重算，不写数据库，也不改变原始反馈数量。
+
+输出必须是字典，包含 `total`、`unique`、`opinion_count`、`positive`、`negative`、`mixed`、`neutral`、`unknown`、`index`、`groups`、`features` 和可选的 `producers`。整体分类互斥，`index` 按（正面 + 混合）÷（正面 + 负面 + 2 × 混合）计算。`groups` 的原因必须带 `feature`、`reason`、`count` 和 `refs`，每条 `refs` 含 `entry_id`、`number`、`quote`，摘录须为对应输入修订原文的子串。站点通过 [contracts.opinions](../wiki/contracts.py) 复核分类总数、指数、功能覆盖与摘录出处，并从服务端修订补全标题、链接、日期和版本，不信任插件自带的这些字段。结构不符或摘录无法回查时，仅本次隐藏评价区并记录警告，下方反馈仍逐条展示。
+
+站点可用 `PROJECTWIKI_OPINIONS_PROVIDER` 指向受信任实现，例如 `local_opinions.summarize`；浏览器只能启停已安装插件。关闭软件发现时该插件不运行；关闭功能评价或加载失败时，详情页省略评价区，原文、分组和审核记录保持不变。当前只提供未加权正向指数，加权反馈指数与共享保存仍后置。
+
 ## 组合预设与单独替换
 
 [第 38 篇](../38-插件组合与预设管理.md)提供站点新增预设的示例。预设通过 [profiles](../wiki/profiles.py) 组合短标识，浏览器用 [profile_views](../wiki/profile_views.py) 处理操作。向 `/plugins/profiles/` 发送带 CSRF 的表单。应用和删除传 `action=apply` 或 `action=delete` 以及 `profile`，另存传 `action=save` 和 `name`。不接受模块路径或客户端直接编写的配置。历史偏好沿用原签名和键名，另一个签名 Cookie 保存当前预设标识、默认视角及个人组合。设为「跟随站点」才会自动纳入后续新增的插件。恢复默认会重置分组和布局，保留配色与个人组合。
@@ -87,6 +97,7 @@ try {
 | [inputs](../wiki/inputs.py) / [workflow](../wiki/workflow.py) | 白名单校验、来源身份、提交去重、审核、修订与撤回 | 业务写入使用短事务和基准版检查。客户端不能直接更新正式内容。管理员只核验原始资料 |
 | [views](../wiki/views.py) / [api](../wiki/api.py) / [presentation](../wiki/presentation.py) | 表单与网页会话、JSON 客户端、公开修订和标签 | 每个入口都检查可见性。网站使用会话与 CSRF，贡献接口使用单独的普通账号令牌 |
 | [grouping](../wiki/grouping.py) | 将已获准展示的反馈按来源或功能排列 | 算法只能返回成员分组。身份、正文、审核、统计和条件判断由词条库和软件发现提供 |
+| [opinion_rules](../wiki/opinion_rules.py) / [opinion_groups](../wiki/opinion_groups.py) | 从公开反馈摘录观点，按来源去重并汇总倾向、功能与原帖依据 | 只生成加工结果与摘录，不改原文，不把审核标记传给观点。输出经 [contracts](../wiki/contracts.py) 校验后才展示 |
 | [独立 Skill](../skills/projectwiki/SKILL.md) | 由宿主查找现成方案、追踪使用与放弃的证据、回答后自愿贡献 | 站点连接可选，取不到站内数据时说明范围。令牌与最终确认由用户在终端提供 |
 
 **选型规则。** 同一用法下按必须项寻找共同版本。优先使用分析给出的适用版本，缺省时仅从一致的来源版本推断。来源版本冲突又缺乏明确适用范围时保留缺口。版本是文本标识，首版没有推理版本区间、分叉继承或操作系统兼容性。无版本信息的分析未限定版本，引用时仍要核对实际场景。无硬条件时仅列候选。
@@ -146,7 +157,7 @@ node --check wiki/static/wiki/site.js
 node --check wiki/static/wiki/preferences.js
 ```
 
-网站、迁移与 HTTP 联调 266 项，客户端 22 项。浏览器另有 3 项完整流程，覆盖子插件启停、双账号导入审核、需求调研与修订对照、预设切换、来源链接检索、个人组合保存和删除、共享分组、人工另存、撤销、关系历史、更换算法、软件分析和无插件投稿、核验与纠错，需本机 Chrome。使用 [Django 临时测试数据库](https://docs.djangoproject.com/en/5.2/topics/testing/tools/#liveservertestcase)，不会给开发站增加投稿。浏览器以预建会话切换角色，窄屏另测预设与表单登录。窄屏是模拟视口，无真实移动设备验证。
+网站、迁移与 HTTP 联调 514 项，客户端 42 项。浏览器另有 5 项完整流程，覆盖子插件启停、双账号导入审核、需求调研与修订对照、预设切换、来源链接检索、个人组合保存和删除、共享分组、人工另存、撤销、关系历史、更换算法、软件分析和无插件投稿、核验与纠错，需本机 Chrome。使用 [Django 临时测试数据库](https://docs.djangoproject.com/en/5.2/topics/testing/tools/#liveservertestcase)，不会给开发站增加投稿。浏览器以预建会话切换角色，窄屏另测预设与表单登录。窄屏是模拟视口，无真实移动设备验证。
 
 ```powershell
 uv run --with playwright python manage.py test checks.browser --noinput

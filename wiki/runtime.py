@@ -34,6 +34,12 @@ SLOTS = {
     "grouping": Capability(
         "反馈分组", "在软件详情中按来源或功能整理反馈。依赖软件发现。", ("groups",), ("discovery",)
     ),
+    "opinions": Capability(
+        "功能评价",
+        "从公开反馈摘录具体评价，按倾向和功能汇总原因、指数与原帖依据。依赖软件发现。",
+        ("summarize",),
+        ("discovery",),
+    ),
     "research": Capability(
         "需求调研",
         "从使用反馈、原始出处与条件判断中整理可复用的证据。依赖软件发现。",

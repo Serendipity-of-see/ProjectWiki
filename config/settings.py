@@ -94,6 +94,7 @@ LOGIN_REDIRECT_URL = LOGOUT_REDIRECT_URL = "/"
 _BUILTINS = {
     "discovery": "wiki.catalog",
     "grouping": "wiki.grouping",
+    "opinions": "wiki.opinion_groups",
     "research": "wiki.field_notes",
     "community": "wiki.communities",
     "coverage": "wiki.coverage_policy",
@@ -223,6 +224,7 @@ PROJECTWIKI_PROFILES = {
         "enabled": [
             "discovery",
             "grouping",
+            "opinions",
             "research",
             "community",
             "coverage",
@@ -239,6 +241,7 @@ PROJECTWIKI_PROFILES = {
         "enabled": [
             "discovery",
             "grouping",
+            "opinions",
             "research",
             "community",
             "coverage",

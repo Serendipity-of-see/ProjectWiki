@@ -1,4 +1,6 @@
 {% extends 'wiki/base.html' %}
+{% load static %}
+{% block styles %}{{ block.super }}{% if opinions %}<link rel="stylesheet" href="{% static 'wiki/opinions.css' %}">{% endif %}{% endblock %}
 {% block title %}{{ software.name }}{% endblock %}
 {% block main %}
 <div class="row crumb"><a href="/?{{ params }}">← 返回探索</a>
@@ -34,6 +36,7 @@
 {% empty %}{% if not repair_links %}<p class="muted">尚未整理有出处的组件关系。下方保留各项能力及其限制。</p>{% endif %}{% endfor %}
 {% for link in repair_links %}<p><span class="chip amber">待复查</span> <a href="{% url 'relation_history' link.pk %}">核对与 {{ link.other_name }} 的关系</a></p>{% endfor %}
 </section>{% endif %}
+{% if opinions %}{% include "wiki/opinions.html" with opinions=opinions only %}{% endif %}
 <div class="columns">
 <div>
 <section class="panel block"><h2>适用条件与局限</h2>

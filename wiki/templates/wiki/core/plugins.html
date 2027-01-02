@@ -60,7 +60,7 @@
       {% if can_import %}<p><a href="{% url 'imports' %}">预览外部资料并选择送审 →</a></p>{% endif %}
       {% for item in options %}
       <label class="plugin-option">
-        <svg><use href="{% if item.key == 'discovery' %}#i-explore{% elif item.key == 'grouping' %}#i-package{% elif item.key == 'research' %}#book{% else %}#i-appearance{% endif %}"/></svg>
+        <svg><use href="{% if item.key == 'discovery' %}#i-explore{% elif item.key == 'grouping' %}#i-package{% elif item.key == 'opinions' %}#chat{% elif item.key == 'research' %}#book{% else %}#i-appearance{% endif %}"/></svg>
         <span><strong>{{ item.slot.title }}</strong> <small class="chip">{{ item.state }}</small><span class="desc">{{ item.slot.description }}</span></span>
         <input type="checkbox" name="enabled" value="{{ item.key }}" aria-label="{{ item.slot.title }}" {% if item.selected %}checked{% endif %}>
       </label>

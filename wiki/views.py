@@ -16,6 +16,7 @@ from rest_framework.exceptions import APIException
 from . import basic, contracts, preferences, profiles, runtime, visibility, workflow
 from .core_views import error_text
 from .discovery import selection
+from .discovery.types import Source
 from .forms import ContributionForm
 from .models import Condition, Relation, Software
 from .presentation import (
@@ -109,6 +110,21 @@ def _context_row(row, conditions):
     return row
 
 
+def _opinion_source(row):
+    return Source(
+        entry_id=str(row.entry_id),
+        revision_id=row.pk,
+        number=row.number,
+        title=row.title,
+        text=row.text,
+        version=row.version,
+        url=row.url,
+        published_at=row.published_at.isoformat() if row.published_at else "",
+        source_type=row.attributes.get("source_type", ""),
+        tags=tuple(row.attributes.get("tags", ())),
+    )
+
+
 def detail(request, slug):
     providers = runtime.active(request)
     if "discovery" not in providers:
@@ -148,6 +164,17 @@ def detail(request, slug):
         suggestions = reusable(software, "classify")
         for row in feedback:
             row.shared_analysis = suggestions.get(row.pk, [])
+    opinions = (
+        runtime.call(
+            request,
+            "opinions",
+            "summarize",
+            tuple(_opinion_source(row) for row in feedback),
+            validate=lambda data: contracts.opinions(data, feedback),
+        )
+        if feedback and "opinions" in providers
+        else None
+    )
     groups = []
     if "grouping" in providers:
         groups = (
@@ -209,6 +236,7 @@ def detail(request, slug):
             ],
             "claims": [row for row in current if row.entry.kind == "claim"],
             "feedback": feedback,
+            "opinions": opinions,
             "groups": groups,
             "links": links,
             "repair_links": repair_links,

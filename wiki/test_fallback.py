@@ -35,6 +35,7 @@ class FallbackTests(TestCase):
             {
                 "discovery",
                 "grouping",
+                "opinions",
                 "research",
                 "community",
                 "coverage",
@@ -128,7 +129,7 @@ class FallbackTests(TestCase):
         self.assertEqual(page.context["groups"], [])
         self.assertEqual(len(page.context["feedback"]), 2)
         for row in page.context["feedback"]:
-            self.assertContains(page, row.title, count=1)
+            self.assertContains(page, row.title)
 
     def test_invalid_routes_degrade_to_core_entries(self):
         from .catalog import explore
@@ -151,7 +152,7 @@ class FallbackTests(TestCase):
                 response = self.client.get(self.detail)
                 self.assertEqual(len(response.context["feedback"]), 2)
                 for row in response.context["feedback"]:
-                    self.assertContains(response, row.title, count=1)
+                    self.assertContains(response, row.title)
 
     def test_authenticated_user_can_sign_out_without_any_plugins(self):
         self.client.force_login(User.objects.get(username="editor"))

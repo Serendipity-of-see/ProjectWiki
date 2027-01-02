@@ -1,0 +1,61 @@
+{% if opinions %}
+<section class="panel block opinions" id="opinions" aria-labelledby="opinions-title">
+  <div class="row">
+    <h2 id="opinions-title">功能评价与反馈原因</h2>
+    <a href="#feedback">查看全部反馈 ↓</a>
+  </div>
+  <p class="muted">基于 {{ opinions.total }} 条公开反馈{% if opinions.unique != opinions.total %}，按来源去重后 {{ opinions.unique }} 条{% endif %}，汇总 {{ opinions.opinion_count }} 个观点。样本可能跨版本且并非随机抽样，不能推算整体满意度或用户人数。</p>
+  <dl class="opinion-stats">
+    <div class="opinion-index"><dt>正向指数</dt><dd>{% if opinions.index is not None %}{{ opinions.index }}%{% else %}暂无{% endif %}</dd></div>
+    <div><dt>正面</dt><dd class="opinion-positive">{{ opinions.positive }}</dd></div>
+    <div><dt>负面</dt><dd class="opinion-negative">{{ opinions.negative }}</dd></div>
+    <div><dt>混合</dt><dd class="opinion-mixed">{{ opinions.mixed }}</dd></div>
+    <div><dt>中性</dt><dd>{{ opinions.neutral }}</dd></div>
+    <div><dt>未识别</dt><dd class="opinion-unknown">{{ opinions.unknown }}</dd></div>
+  </dl>
+  <p class="muted">整体按来源记录去重，每条反馈只归入正面、负面、混合、中性或未识别之一；正负观点并存时归为混合。正向指数 =（正面 + 混合）÷（正面 + 负面 + 2 × 混合），混合反馈在两侧各计一次，中性及未识别不参与计算。</p>
+  <div class="opinion-body">
+    {% if opinions.features %}
+      <div>
+        <table>
+          <caption>各功能的观点分布</caption>
+          <thead><tr><th scope="col">功能</th><th scope="col">正面</th><th scope="col">负面</th><th scope="col">中性</th><th scope="col">正向指数</th></tr></thead>
+          <tbody>
+          {% for feature in opinions.features %}
+            <tr>
+              <th scope="row">{{ feature.feature }}</th>
+              <td>{{ feature.positive }}</td><td>{{ feature.negative }}</td><td>{{ feature.neutral }}</td>
+              <td>{% if feature.index is not None %}{{ feature.index }}%{% else %}暂无{% endif %}</td>
+            </tr>
+          {% endfor %}
+          </tbody>
+        </table>
+        <p class="muted">一条反馈可涉及多项功能，同一功能下也允许正反两面并存，各行不能直接相加。功能指数 = 正面 ÷（正面 + 负面）。</p>
+      </div>
+    {% endif %}
+    <div>
+      <h3>按倾向查看原因与原帖依据</h3>
+      <p class="muted">同一条反馈可能同时出现在正面和负面中；混合反馈在两侧各计一次。</p>
+      {% for group in opinions.groups %}
+        <details class="opinion-group">
+          <summary>{% if group.polarity == "positive" %}正面{% elif group.polarity == "negative" %}负面{% else %}中性{% endif %} · {{ group.count }} 条反馈</summary>
+          {% for reason in group.reasons %}
+            <details class="opinion-reason">
+              <summary>{{ reason.feature }} · {{ reason.reason }} <span class="count">{{ reason.count }} 条</span></summary>
+              {% for ref in reason.refs %}
+                <div class="opinion-evidence">
+                  <blockquote>{{ ref.quote }}</blockquote>
+                  <a href="{% url 'record' ref.entry_id %}?revision={{ ref.number }}">{{ ref.title|default:"站内反馈" }} · 第 {{ ref.number }} 版</a>
+                  {% if ref.url %} · <a href="{{ ref.url }}" rel="noreferrer" target="_blank">核对原帖 ↗</a>{% endif %}
+                  <div class="muted">{{ ref.published_at|default:"日期未知" }} · 软件版本 {{ ref.version|default:"未注明" }}</div>
+                </div>
+              {% endfor %}
+            </details>
+          {% endfor %}
+        </details>
+      {% empty %}<p class="muted">暂无可归类的观点，请直接核对下方反馈原文。</p>{% endfor %}
+    </div>
+  </div>
+  {% if opinions.producers %}<p class="muted">加工来源 · {{ opinions.producers|join:"、" }}。以上由站内离线规则从公开反馈自动摘录，不是管理员审核结论；可能是转述，请打开原文或原帖核对上下文。</p>{% endif %}
+</section>
+{% endif %}
